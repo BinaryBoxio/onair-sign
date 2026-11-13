@@ -1,0 +1,153 @@
+[
+  {
+    "title": "DO NOT FEED THE GOBLINS",
+    "sub": "they live here. they have names.",
+    "rgb": "124 58 237",
+    "season": "halloween"
+  },
+  {
+    "title": "WHO CUT THE CHEESE",
+    "sub": "it was the ghost. it is always the ghost.",
+    "rgb": "132 204 22",
+    "season": "halloween"
+  },
+  {
+    "title": "CANDY TAX",
+    "sub": "dad audits the bag. twice.",
+    "rgb": "244 63 94",
+    "season": "halloween"
+  },
+  {
+    "title": "BOO",
+    "sub": "that's it. that's the whole status.",
+    "rgb": "236 236 240",
+    "season": "halloween"
+  },
+  {
+    "title": "THANKSGIVING PROTOCOL",
+    "sub": "eat. nap. repeat.",
+    "rgb": "245 158 11",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "THE TURKEY IS AT 162",
+    "sub": "I have a thermometer and I will use it",
+    "rgb": "217 119 6",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "SECOND PLATE",
+    "sub": "this is research",
+    "rgb": "180 83 9",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "WHO ATE ALL THE ROLLS",
+    "sub": "I have a list. you are on it.",
+    "rgb": "202 138 4",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "FAMILY ASSEMBLED",
+    "sub": "volume high. instructions missing.",
+    "rgb": "234 88 12",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "NAP MODE ENGAGED",
+    "sub": "wake me for pie. only pie.",
+    "rgb": "161 98 7",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "GRAVY INCIDENT",
+    "sub": "we do not talk about it",
+    "rgb": "150 75 25",
+    "season": "thanksgiving",
+    "bulb_rgb": "120 55 10"
+  },
+  {
+    "title": "THANKFUL, TECHNICALLY",
+    "sub": "for whoever did NOT touch my tools",
+    "rgb": "251 146 60",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "SOME ASSEMBLY REQUIRED",
+    "sub": "the instructions are upside down",
+    "rgb": "22 163 74",
+    "season": "christmas"
+  },
+  {
+    "title": "TESTING THE LIGHTS",
+    "sub": "one strand. one. always.",
+    "rgb": "239 68 68",
+    "season": "christmas"
+  },
+  {
+    "title": "ON THE NAUGHTY LIST",
+    "sub": "and holding steady",
+    "rgb": "220 38 38",
+    "season": "christmas"
+  },
+  {
+    "title": "WRAPPING PRESENTS",
+    "sub": "DO NOT COME IN. I mean it.",
+    "rgb": "190 24 93",
+    "season": "christmas"
+  },
+  {
+    "title": "ELF ON STRIKE",
+    "sub": "he wants cookies too",
+    "rgb": "134 239 172",
+    "season": "christmas"
+  },
+  {
+    "title": "BATTERIES NOT INCLUDED",
+    "sub": "they are NEVER included",
+    "rgb": "250 204 21",
+    "season": "christmas"
+  },
+  {
+    "title": "COOKIES FOR SANTA",
+    "sub": "I tested one. quality control.",
+    "rgb": "248 113 113",
+    "season": "christmas"
+  },
+  {
+    "title": "CHRISTMAS EVE BUILD",
+    "sub": "shipping at dawn",
+    "rgb": "16 185 129",
+    "season": "christmas"
+  },
+  {
+    "title": "SANTA'S WORKSHOP",
+    "sub": "ours is louder",
+    "rgb": "5 150 105",
+    "season": "christmas"
+  },
+  {
+    "title": "WHAT'S THIS?",
+    "sub": "what's this? ...WHAT'S THIS?",
+    "rgb": "190 242 100",
+    "season": "nightmare"
+  },
+  {
+    "title": "THIS IS HALLOWEEN",
+    "sub": "in December. we do not make the rules.",
+    "rgb": "249 115 22",
+    "season": "nightmare"
+  },
+  {
+    "title": "KIDNAP THE SANDY CLAWS",
+    "sub": "Lock, Shock and Barrel are grounded",
+    "rgb": "124 58 237",
+    "season": "nightmare"
+  },
+  {
+    "title": "JACK IS IN CHARGE",
+    "sub": "this is going great. probably.",
+    "rgb": "212 212 216",
+    "season": "nightmare"
+  }
+]

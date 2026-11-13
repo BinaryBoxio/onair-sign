@@ -1,0 +1,15 @@
+# your own messages stay yours
+packs/local-*.json
+local-*.json
+
+# secrets: the bulb's local key never belongs in git
+bulb.conf
+secrets/
+*.key
+
+# runtime leftovers
+__pycache__/
+*.pyc
+/run-kiosk.sh
+*.log
+*.bak-*

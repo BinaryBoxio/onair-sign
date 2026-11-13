@@ -1,0 +1,101 @@
+# ON AIR sign
+
+A status sign for a door. One small computer serves a web page; every screen you
+point at it shows the same thing at the same time, and a smart bulb outside the
+door can be made to match the color.
+
+It exists because "is Dad in a meeting or just messing around in the shop?" is a
+question a family asks all day, and a sign answers it without anyone knocking.
+The statuses are meant to be funny. That is the point: a sign nobody reads is a
+sign nobody obeys.
+
+![the sign](docs/sign.png)
+
+## What it does
+
+- **One status, every screen.** The server owns the clock, so a wall panel, a TV,
+  and a phone all show the same message. Nothing drifts.
+- **A status of the day.** Each day it picks a new one on its own, from a
+  seasonal set when a season is running (Halloween, Thanksgiving, Christmas) and
+  from the everyday set otherwise. Stable all day, different tomorrow, and it
+  will not repeat until it has used the whole set.
+- **Pick one by hand and it holds until midnight**, then the day takes over
+  again. So a status you set on Tuesday is not still up on Friday.
+- **A phone remote** at `/control`: tap a message, tap STATUS OF THE DAY or
+  CYCLE ALL.
+- **Optional smart bulb.** A Tuya / Smart Life color bulb outside the door can
+  hold the color of whatever the sign is showing. Every color change is read back
+  from the bulb, and a bulb that cannot be read reports as not OK rather than as
+  holding a color it never took.
+- **No cloud, no account, no internet.** It is one Python file and the standard
+  library. It keeps working when the internet does not.
+
+## Hardware
+
+Anything that runs Python 3.9+ and anything with a browser. The reference build:
+
+| part | note |
+|---|---|
+| Raspberry Pi (any model with wifi) | serves the page, drives the panel |
+| a small HDMI touchscreen | 10.1" is a good door size |
+| a color smart bulb | optional, Tuya / Smart Life / most "works with Alexa" RGB bulbs |
+
+A spare tablet, an old phone, or a TV browser works just as well as a panel. See
+[docs/HARDWARE.md](docs/HARDWARE.md).
+
+## Install
+
+On the machine that will serve it:
+
+```bash
+git clone <this repo> onair
+cd onair
+python3 onair_server.py          # port 8080
+```
+
+Then open:
+
+| | |
+|---|---|
+| the sign | `http://<host>:8080/` |
+| the phone remote | `http://<host>:8080/control` |
+
+On a Raspberry Pi that should come up by itself and run a full-screen browser:
+
+```bash
+bash install/install.sh
+```
+
+That installs a systemd service, starts the browser in kiosk mode at boot, and
+tells you what it did. It asks before it changes anything outside this folder.
+
+## Customize it
+
+Everything the sign can say lives in `packs/*.json`. Edit one, delete one, or
+add your own:
+
+```json
+[
+  { "title": "IN A MEETING", "sub": "do not knock", "rgb": "239 68 68" }
+]
+```
+
+`title` is the big line, `sub` the small one, `rgb` the color as three numbers.
+A file named `local-*.json` is yours and git ignores it, so your family's
+in-jokes never end up in a commit. Full detail, including seasons and the bulb's
+`bulb_rgb` trick for colors a lamp cannot emit:
+[CUSTOMIZE.md](CUSTOMIZE.md).
+
+## A note on what is checked
+
+The sign reports what it could not do rather than going quiet. A pack that will
+not parse is named in the log and in `/state` and skipped, instead of taking the
+sign down. If no pack loads at all, the sign says so and runs on a built-in pair
+rather than showing a blank wall. The bulb reports `ok: false` with the error
+instead of the color it was last sent. If the time zone database is missing, the
+sign says which clock it is actually using, because a sign that rolls over at the
+wrong midnight is a sign that lies for a day.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

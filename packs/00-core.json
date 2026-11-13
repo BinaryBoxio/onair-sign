@@ -1,0 +1,23 @@
+[
+  {
+    "title": "ON AIR",
+    "sub": "session live · do not knock",
+    "rgb": "255 43 54"
+  },
+  {
+    "title": "OFF AIR",
+    "sub": "come on in",
+    "rgb": "70 80 92",
+    "bulb": "white"
+  },
+  {
+    "title": "ON A CALL",
+    "sub": "pretending to pay attention",
+    "rgb": "255 43 54"
+  },
+  {
+    "title": "DO NOT DISTURB",
+    "sub": "unless it is on fire",
+    "rgb": "239 68 68"
+  }
+]

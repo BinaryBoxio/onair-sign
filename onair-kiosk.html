@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaos On-Air</title>
+<style>
+  /* Sized off viewport units so it survives any panel: the 10.1" 1024x600,
+     the LG, or an overscanned HDMI mode. */
+  :root {
+    --ground:  #07080A;
+    --ink:     #FFFFFF;
+    --ink-dim: #6B7482;
+    --st:      255 43 54;
+
+    --display: 'DejaVu Sans Condensed', 'Liberation Sans Narrow', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+    --mono:    'DejaVu Sans Mono', 'Liberation Mono', Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--display);
+    cursor: none;
+    user-select: none;
+    display: grid;
+    grid-template-rows: 1fr auto;
+  }
+  #wash {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(120% 85% at 50% 108%, rgb(var(--st) / 0.30), transparent 68%);
+    transition: background 900ms ease;
+    pointer-events: none;
+  }
+  main {
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr;     /* card must FILL, not size to content —
+                                    otherwise #titlewrap tracks the font size
+                                    and the autofit feeds back on itself */
+    min-height: 0;
+    padding: 4vh 5vw 1.5vh;      /* the margin the text autofits inside */
+  }
+  #card {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 2.2vh;
+    min-height: 0;
+    opacity: 1;
+    transition: opacity 380ms ease;
+  }
+  #card.swap { opacity: 0; }
+  /* The measuring box: whatever is left after the rule and the sub-line. */
+  #titlewrap {
+    min-height: 0;
+    display: grid;
+    align-items: center;
+    overflow: hidden;
+  }
+  #bar {
+    height: 0.9vh;
+    min-height: 5px;
+    width: 12vw;
+    border-radius: 2px;
+    background: rgb(var(--st));
+    box-shadow: 0 0 3vh rgb(var(--st) / 0.85);
+    transition: background 900ms ease, box-shadow 900ms ease;
+  }
+  #title {
+    font-size: 12vh;             /* placeholder — autofit overwrites on paint */
+    line-height: 0.9;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    text-shadow: 0 0 6vh rgb(var(--st) / 0.45);
+    transition: text-shadow 900ms ease;
+  }
+  #sub {
+    font-family: var(--mono);
+    font-size: 2.5vh;
+    letter-spacing: 0.06em;
+    color: var(--ink-dim);
+    min-height: 3vh;
+  }
+  footer {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 6vw 3.2vh;
+    font-family: var(--mono);
+    font-size: 2vh;
+    color: var(--ink-dim);
+    letter-spacing: 0.05em;
+  }
+  #link { display: flex; align-items: center; gap: 1vw; }
+  #dot {
+    width: 1.4vh; height: 1.4vh;
+    min-width: 8px; min-height: 8px;
+    border-radius: 50%;
+    background: #2E7D32;
+    box-shadow: 0 0 1.6vh rgba(46,125,50,0.9);
+    transition: background 400ms ease, box-shadow 400ms ease;
+  }
+  #dot.down { background: #5A2020; box-shadow: none; }
+
+  /* Fail dark in live mode: an unreachable coord must never leave a stale
+     ON AIR on the wall implying you are available. */
+  body.offline { --st: 40 46 54; }
+  body.offline #title { color: #2A303A; text-shadow: none; }
+  body.offline #sub   { color: #232932; }
+  body.offline #wash  { background: none; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ---- touch picker: tap the sign -> choose what every screen shows ---- */
+  #picker {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    background: rgba(4,5,7,0.88);
+    padding: 3vh 4vw; overflow-y: auto; cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #picker.open { display: block; }
+  #pickerHint {
+    text-align: center; color: var(--ink-dim);
+    font-family: var(--mono); font-size: 2vh;
+    letter-spacing: 0.06em; margin: 1vh 0 2.4vh;
+  }
+  #pickerGrid {
+    display: grid; gap: 1.5vh;
+    grid-template-columns: repeat(auto-fill, minmax(min(44vw, 300px), 1fr));
+    max-width: 1000px; margin: 0 auto;
+  }
+  .ptile {
+    min-height: 11vh; padding: 2vh 3vw;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-left: 7px solid var(--c, #555);
+    background: #12161C; color: #fff;
+    display: flex; flex-direction: column; justify-content: center; gap: 0.5vh;
+    text-align: left; font: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 120ms ease;
+  }
+  .ptile:active { background: #1e2630; }
+  .ptile .pt {
+    font-size: 3.2vh; font-weight: 700; text-transform: uppercase;
+    line-height: 1.05; color: var(--c);
+  }
+  .ptile .ps { font-family: var(--mono); font-size: 1.8vh; color: var(--ink-dim); }
+  .ptile.cyc { border-left-color: #A6E22E; }
+  .ptile.cyc .pt { color: #A6E22E; }
+</style>
+</head>
+<body>
+<div id="wash"></div>
+<main>
+  <div id="card">
+    <div id="bar"></div>
+    <div id="titlewrap"><div id="title">ON AIR</div></div>
+    <div id="sub">session live &middot; do not knock</div>
+  </div>
+</main>
+<footer>
+  <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
+  <div id="clock">--:--</div>
+</footer>
+
+<div id="picker">
+  <div id="pickerHint">tap a message &mdash; it shows on every screen</div>
+  <div id="pickerGrid"></div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ====================================================================
+     THE LIBRARY — edit freely. Add, remove, reorder, recolour.
+     rgb is "R G B". Anything here shows up in the rotation.
+     ==================================================================== */
+  var MESSAGES = [
+    // Seed only. The server's packs/ are the real library and arrive with the
+    // first /state; this is what the panel shows in the second before that, and
+    // what it falls back to if the server is unreachable at boot.
+    { title: "ON AIR",  sub: "session live, do not knock", rgb: "255 43 54" },
+    { title: "OFF AIR", sub: "come on in",                 rgb: "70 80 92", bulb: "white" }
+  ];
+
+  // ---- config -------------------------------------------------------------
+  // No ?coord= given  -> cycle the library above (the default).
+  // ?coord=http://... -> poll coord for live state instead.
+  // ?dwell=8000       -> ms per message.  ?shuffle=1 -> random order.
+  var Q       = new URLSearchParams(location.search);
+  var COORD   = Q.get("coord");
+  var DWELL   = parseInt(Q.get("dwell") || "8000", 10);
+  var POLL_MS = parseInt(Q.get("poll")  || "4000", 10);
+  var SHUFFLE = Q.has("shuffle");
+
+  var elCard  = document.getElementById("card");
+  var elTitle = document.getElementById("title");
+  var elSub   = document.getElementById("sub");
+  var elDot   = document.getElementById("dot");
+  var elLink  = document.getElementById("linktext");
+  var elClock = document.getElementById("clock");
+
+  var elWrap = document.getElementById("titlewrap");
+
+  /* Binary-search the largest font size that still fits the measuring box,
+     both vertically and without a single word overflowing horizontally.
+     Beats a length-based lookup: it fills the panel whatever the text, the
+     resolution, or the fallback typeface the Pi ends up using. */
+  var fitting = false;
+  function fit() {
+    if (fitting) return;                 // never let a resize observer recurse
+    var maxH = elWrap.clientHeight;
+    var maxW = elWrap.clientWidth;
+    if (!maxH || !maxW) return;
+    fitting = true;
+    try { fitInner(maxH, maxW); } finally { fitting = false; }
+  }
+
+  function fitInner(maxH, maxW) {
+
+    var lo = 10, hi = Math.max(40, maxH * 1.2), best = lo;
+    for (var i = 0; i < 20; i++) {
+      var mid = (lo + hi) / 2;
+      elTitle.style.fontSize = mid + "px";
+      if (elTitle.scrollHeight <= maxH && elTitle.scrollWidth <= maxW + 1) {
+        best = mid; lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    elTitle.style.fontSize = (best * 0.98).toFixed(1) + "px";   // hairline breathing room
+  }
+
+  function apply(m) {
+    document.documentElement.style.setProperty("--st", m.rgb || "255 43 54");
+    elTitle.textContent = (m.title || "").toString().toUpperCase();
+    elSub.textContent = m.sub || "";
+    fit();
+  }
+
+  window.addEventListener("resize", fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(elWrap);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+
+  // Crossfade rather than cut — a hard swap reads as a glitch on a wall.
+  function show(m) {
+    elCard.classList.add("swap");
+    setTimeout(function () {
+      apply(m);
+      elCard.classList.remove("swap");
+    }, 380);
+  }
+
+  function online(ok, label) {
+    document.body.classList.toggle("offline", !ok);
+    elDot.classList.toggle("down", !ok);
+    elLink.textContent = label;
+  }
+
+  function tick() {
+    var d = new Date();
+    elClock.textContent = String(d.getHours()).padStart(2, "0") + ":" +
+                          String(d.getMinutes()).padStart(2, "0");
+  }
+  tick();
+  setInterval(tick, 15000);
+
+  // ---- shared rotation ----------------------------------------------------
+  var lib = MESSAGES, order = [], at = 0, timer = null;
+
+  function buildOrder() {
+    order = lib.map(function (_, i) { return i; });
+    if (SHUFFLE) {
+      for (var i = order.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var s = order[i]; order[i] = order[j]; order[j] = s;
+      }
+    }
+  }
+  function stopCycle() { clearTimeout(timer); timer = null; }
+  function step(advance) {
+    if (!order.length) buildOrder();
+    if (advance) at = (at + 1) % order.length;
+    show(lib[order[at % order.length]]);
+    clearTimeout(timer);
+    timer = setTimeout(function () { step(true); }, DWELL);
+  }
+
+  // ---- server mode: served by onair_server.py, remote pins the message ----
+  if (!COORD && location.protocol.indexOf("http") === 0) {
+    var lastKey = "";
+    function sync() {
+      fetch("/state", { cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          online(true, d.mode === "pinned" ? "pinned" : "cycling");
+          if (d.messages && d.messages.length &&
+              JSON.stringify(d.messages) !== JSON.stringify(lib)) {
+            lib = d.messages;
+            order = [];
+            lastKey = "";                       // library changed, force a repaint
+          }
+          // A server that reports `showing` owns the rotation, so every screen
+          // and the door bulb change together. An older server has no
+          // `showing`, and each screen falls back to cycling on its own clock.
+          var owned = typeof d.showing === "number";
+          var cur = owned ? d.showing : d.index;
+          var key = d.mode + ":" + (owned || d.mode === "pinned" ? cur : "local");
+          if (key === lastKey) return;
+          lastKey = key;
+          if (owned || d.mode === "pinned") { stopCycle(); show(lib[cur]); }
+          else { at = 0; step(false); }
+        })
+        .catch(function () { online(false, "server unreachable"); });
+    }
+    sync();
+    setInterval(sync, 2000);
+
+    // ---- touch picker: this screen is also the remote ----
+    // Tap the sign -> pick a message -> POST /set -> every screen follows.
+    var picker = document.getElementById("picker");
+    var pgrid  = document.getElementById("pickerGrid");
+    var pickTimer = null;
+
+    function postSet(body) {
+      fetch("/set", { method: "POST", headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(body) })
+        .then(function () { sync(); })   // reflect immediately, don't wait for the poll
+        .catch(function () {});
+    }
+    function resetPickTimer() {
+      clearTimeout(pickTimer);
+      pickTimer = setTimeout(closePicker, 12000);  // a stray tap must not linger on a wall
+    }
+    function closePicker() { picker.classList.remove("open"); clearTimeout(pickTimer); }
+    function buildPicker() {
+      pgrid.innerHTML = "";
+      var cyc = document.createElement("button");
+      cyc.className = "ptile cyc";
+      cyc.innerHTML = '<span class="pt">&#9654; Resume cycling</span>' +
+                      '<span class="ps">rotate all messages</span>';
+      cyc.addEventListener("click", function (e) {
+        e.stopPropagation(); postSet({ mode: "cycle" }); closePicker();
+      });
+      pgrid.appendChild(cyc);
+      lib.forEach(function (m, i) {
+        var b = document.createElement("button");
+        b.className = "ptile";
+        b.style.setProperty("--c", "rgb(" + m.rgb + ")");
+        b.innerHTML = '<span class="pt"></span><span class="ps"></span>';
+        b.querySelector(".pt").textContent = m.title;
+        b.querySelector(".ps").textContent = m.sub || "";
+        b.addEventListener("click", function (e) {
+          e.stopPropagation(); postSet({ mode: "pinned", index: i }); closePicker();
+        });
+        pgrid.appendChild(b);
+      });
+    }
+    function openPicker() { buildPicker(); picker.classList.add("open"); resetPickTimer(); }
+
+    document.querySelector("main").addEventListener("click", openPicker);
+    picker.addEventListener("click", closePicker);        // tap the backdrop to dismiss
+    picker.addEventListener("touchstart", resetPickTimer, { passive: true });
+    return;
+  }
+
+  // ---- standalone cycle (opened as a file://, no server) ------------------
+  if (!COORD) {
+    // Tap or any key advances — handy while you decide which lines to keep.
+    function nudge() { at = (at + 1) % order.length; step(false); }
+    document.addEventListener("click", nudge);
+    document.addEventListener("keydown", function (e) {
+      if (!order.length) buildOrder();
+      if (e.key === "ArrowLeft") {
+        at = (at - 1 + order.length) % order.length;
+        step(false);
+      } else {
+        nudge();
+      }
+    });
+
+    online(true, "cycling · " + lib.length + " messages");
+    buildOrder();
+    apply(lib[order[0]]);
+    timer = setTimeout(function () { step(true); }, DWELL);
+    return;
+  }
+
+  // ---- live mode ----------------------------------------------------------
+  var ENDPOINT = COORD.replace(/\/+$/, "") + "/api/onair/state";
+
+  function poll() {
+    var ctl = new AbortController();
+    var kill = setTimeout(function () { ctl.abort(); }, Math.min(POLL_MS - 500, 5000));
+
+    fetch(ENDPOINT, { signal: ctl.signal, cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        clearTimeout(kill);
+        online(true, "coord");
+        show({ title: d.title || "ON AIR", sub: d.sub || "", rgb: d.rgb || "255 43 54" });
+      })
+      .catch(function () {
+        clearTimeout(kill);
+        online(false, "coord unreachable");
+        apply({ title: "OFF AIR", sub: "", rgb: "40 46 54" });
+      })
+      .then(function () { setTimeout(poll, POLL_MS); });
+  }
+  poll();
+})();
+</script>
+</body>
+</html>
