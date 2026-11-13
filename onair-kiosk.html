@@ -300,7 +300,11 @@
       fetch("/state", { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          online(true, d.mode === "pinned" ? "pinned" : "cycling");
+          online(true, d.mode === "pinned"
+                         ? (d.pin_expires ? "pinned until midnight" : "pinned")
+                         : d.mode === "daily"
+                           ? "status of the day" + (d.season ? " · " + d.season : "")
+                           : "cycling");
           if (d.messages && d.messages.length &&
               JSON.stringify(d.messages) !== JSON.stringify(lib)) {
             lib = d.messages;
@@ -344,11 +348,19 @@
       pgrid.innerHTML = "";
       var cyc = document.createElement("button");
       cyc.className = "ptile cyc";
-      cyc.innerHTML = '<span class="pt">&#9654; Resume cycling</span>' +
+      cyc.innerHTML = '<span class="pt">&#9654; Cycle all</span>' +
                       '<span class="ps">rotate all messages</span>';
       cyc.addEventListener("click", function (e) {
         e.stopPropagation(); postSet({ mode: "cycle" }); closePicker();
       });
+      var day = document.createElement("button");
+      day.className = "ptile cyc";
+      day.innerHTML = '<span class="pt">&#9728; Status of the day</span>' +
+                      '<span class="ps">a new one each morning</span>';
+      day.addEventListener("click", function (e) {
+        e.stopPropagation(); postSet({ mode: "daily" }); closePicker();
+      });
+      pgrid.appendChild(day);
       pgrid.appendChild(cyc);
       lib.forEach(function (m, i) {
         var b = document.createElement("button");
