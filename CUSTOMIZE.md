@@ -100,7 +100,7 @@ the reason — it never reports the color it last tried to send as though it stu
 
 | | |
 |---|---|
-| `GET /state` | what is showing, the whole library, pack health, bulb health |
+| `GET /state` | what is showing, the whole library, pack health, bulb health, and `clients`: every screen that has fetched the sign, by address, with how many seconds ago |
 | `POST /set` | `{"mode":"daily"}`, `{"mode":"cycle"}`, or `{"mode":"pinned","index":N}` |
 
 That is the whole interface. Anything that can make an HTTP request can drive the

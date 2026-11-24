@@ -197,6 +197,23 @@ _ptt_prev = None     # what was showing before the radio took it, to restore on 
 _cycle_epoch = time.monotonic()   # when the current rotation started
 _bulb = {"enabled": False}        # door-bulb health, reported in /state
 
+# Which screens have actually ASKED for the sign lately, by address.
+#
+# Written because a screen can be wrong in a way nothing here could see. On
+# 2026-11-21 the Pi rebooted; the TV's kiosk browser tried to load the page
+# while the server was down, landed on the BROWSER's own "cannot reach host"
+# page, and stayed there. The page never loaded, so the page's own retry loop
+# never ran, and the watchdog on coord -- which asks only whether the kiosk app
+# is in the foreground -- kept reporting "ok: sign is foreground" for two days
+# while the screen showed an error. The app WAS in the foreground. That was
+# never the question.
+#
+# A screen that is showing the sign fetches /state every few seconds. So the
+# honest measurement is the fetch, not the window, and it needs no adb, no
+# cooperation from the TV, and it catches an error page, a crash, a powered-off
+# screen and a dead network identically.
+_clients = {}                     # ip -> {"last": epoch, "path": str, "agent": str}
+
 
 def _current_index_locked():
     """What every screen should be showing right now. Caller holds _lock.
@@ -481,6 +498,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # quiet; this runs headless on a wall
         pass
 
+    def _note_client(self, path):
+        ip = self.client_address[0] if self.client_address else "?"
+        with _lock:
+            _clients[ip] = {"last": time.time(), "path": path,
+                            "agent": (self.headers.get("User-Agent") or "")[:80]}
+
     def _send(self, code, body: bytes, ctype: str):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -502,6 +525,12 @@ class Handler(BaseHTTPRequestHandler):
             s["local_date"] = now.date().isoformat()
             active = [n for n in SEASONS if _in_season(n, now.date())]
             s["season"] = ", ".join(active) or None
+            now_e = time.time()
+            s["clients"] = sorted(
+                ({"ip": ip, "seconds_ago": int(now_e - c["last"]),
+                  "path": c["path"], "agent": c["agent"]}
+                 for ip, c in _clients.items()),
+                key=lambda c: c["seconds_ago"])
             s["packs"] = PACKS_LOADED
             s["packs_bad"] = PACKS_BAD
             s["pin_expires"] = (
@@ -512,6 +541,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0].rstrip("/") or "/"
+        self._note_client(path)
 
         if path == "/":
             page = os.path.join(HERE, "onair-kiosk.html")
