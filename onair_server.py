@@ -95,7 +95,6 @@ MESSAGES, PACKS_LOADED, PACKS_BAD = load_messages()
 # ---------------------------------------------------------------------------
 SEASONS = {
     "halloween":    ((10, 18), (10, 31)),
-    "thanksgiving": ((11, 10), (11, 30)),
     "christmas":    ((12, 1), (12, 26)),
     "nightmare":    ((10, 18), (12, 26)),
 }

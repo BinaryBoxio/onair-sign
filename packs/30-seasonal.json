@@ -24,55 +24,6 @@
     "season": "halloween"
   },
   {
-    "title": "THANKSGIVING PROTOCOL",
-    "sub": "eat. nap. repeat.",
-    "rgb": "245 158 11",
-    "season": "thanksgiving"
-  },
-  {
-    "title": "THE TURKEY IS AT 162",
-    "sub": "I have a thermometer and I will use it",
-    "rgb": "217 119 6",
-    "season": "thanksgiving"
-  },
-  {
-    "title": "SECOND PLATE",
-    "sub": "this is research",
-    "rgb": "180 83 9",
-    "season": "thanksgiving"
-  },
-  {
-    "title": "WHO ATE ALL THE ROLLS",
-    "sub": "I have a list. you are on it.",
-    "rgb": "202 138 4",
-    "season": "thanksgiving"
-  },
-  {
-    "title": "FAMILY ASSEMBLED",
-    "sub": "volume high. instructions missing.",
-    "rgb": "234 88 12",
-    "season": "thanksgiving"
-  },
-  {
-    "title": "NAP MODE ENGAGED",
-    "sub": "wake me for pie. only pie.",
-    "rgb": "161 98 7",
-    "season": "thanksgiving"
-  },
-  {
-    "title": "GRAVY INCIDENT",
-    "sub": "we do not talk about it",
-    "rgb": "150 75 25",
-    "season": "thanksgiving",
-    "bulb_rgb": "120 55 10"
-  },
-  {
-    "title": "THANKFUL, TECHNICALLY",
-    "sub": "for whoever did NOT touch my tools",
-    "rgb": "251 146 60",
-    "season": "thanksgiving"
-  },
-  {
     "title": "SOME ASSEMBLY REQUIRED",
     "sub": "the instructions are upside down",
     "rgb": "22 163 74",
@@ -124,6 +75,108 @@
     "title": "SANTA'S WORKSHOP",
     "sub": "ours is louder",
     "rgb": "5 150 105",
+    "season": "christmas"
+  },
+  {
+    "title": "SANTA IS WATCHING",
+    "sub": "and he has GREAT eyesight",
+    "rgb": "220 38 38",
+    "season": "christmas"
+  },
+  {
+    "title": "TANGLED",
+    "sub": "it was a neat coil in January. it was.",
+    "rgb": "34 197 94",
+    "season": "christmas"
+  },
+  {
+    "title": "THE TREE IS PERFECTLY STRAIGHT",
+    "sub": "do not look at it from the side",
+    "rgb": "21 128 61",
+    "season": "christmas"
+  },
+  {
+    "title": "DO NOT SHAKE THAT ONE",
+    "sub": "I saw you. I always see you.",
+    "rgb": "244 63 94",
+    "season": "christmas"
+  },
+  {
+    "title": "THE TAPE IS MISSING",
+    "sub": "again. somehow. always again.",
+    "rgb": "251 191 36",
+    "season": "christmas"
+  },
+  {
+    "title": "47 SCREWS, 46 HOLES",
+    "sub": "this toy and I have a problem",
+    "rgb": "163 230 53",
+    "season": "christmas"
+  },
+  {
+    "title": "ELF INSPECTION",
+    "sub": "rooms are being graded today",
+    "rgb": "74 222 128",
+    "season": "christmas"
+  },
+  {
+    "title": "HOT COCOA BREAK",
+    "sub": "marshmallow count: classified",
+    "rgb": "236 236 240",
+    "season": "christmas"
+  },
+  {
+    "title": "REGIFTING SEASON",
+    "sub": "I remember who gave me this",
+    "rgb": "190 24 93",
+    "season": "christmas"
+  },
+  {
+    "title": "CAROLERS AT THE DOOR",
+    "sub": "we are not home. we are VERY not home.",
+    "rgb": "129 140 248",
+    "season": "christmas"
+  },
+  {
+    "title": "ONE MORE STRAND",
+    "sub": "it will reach. it HAS to reach.",
+    "rgb": "250 204 21",
+    "season": "christmas"
+  },
+  {
+    "title": "BAKING COOKIES",
+    "sub": "the dough counts as a snack",
+    "rgb": "251 146 60",
+    "season": "christmas"
+  },
+  {
+    "title": "SILENT NIGHT",
+    "sub": "it was. for eight whole minutes.",
+    "rgb": "191 219 254",
+    "season": "christmas"
+  },
+  {
+    "title": "PIE FOR BREAKFAST",
+    "sub": "it has fruit. basically cereal.",
+    "rgb": "217 119 6",
+    "season": "christmas"
+  },
+  {
+    "title": "MY LIST IS LONG",
+    "sub": "yours is longer. I checked it twice.",
+    "rgb": "239 68 68",
+    "season": "christmas"
+  },
+  {
+    "title": "STOCKINGS HUNG",
+    "sub": "with care. some care. a little care.",
+    "rgb": "248 113 113",
+    "season": "christmas"
+  },
+  {
+    "title": "CHRISTMAS MUSIC ON REPEAT",
+    "sub": "day 19 of the same song",
+    "rgb": "132 204 22",
     "season": "christmas"
   },
   {
