@@ -18,6 +18,10 @@ sign nobody obeys.
   long each message holds, and your own messages. It saves to `config.json` and
   the sign picks it up at once, with no restart and no ssh. Start it with
   `--no-settings` if you would rather it stayed read-only.
+- **Write your own messages, as many as you like.** Each one on that page is a
+  little sign you type straight into: the big words, the line underneath, and a
+  colour from the picker or a row of presets, glowing the way the wall will.
+  *Show on the sign* puts that one up right there and then.
 - **Two ways to drive it, and you can mix them freely.** Set the status yourself
   when it matters, or leave it alone and let it pick a new one every day. You do
   not have to choose once: setting one by hand is always a tap away, and the

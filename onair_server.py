@@ -73,10 +73,15 @@ def load_messages(packs_dir=None, holidays_dir=None):
                 items = json.load(fh)
             if not isinstance(items, list):
                 raise ValueError("a pack must be a JSON list of messages")
+            stem = os.path.splitext(os.path.basename(path))[0]
             for i, m in enumerate(items):
                 if not isinstance(m, dict) or "title" not in m or "rgb" not in m:
                     raise ValueError(f"entry {i} needs at least 'title' and 'rgb'")
                 m.setdefault("sub", "")
+                # Which file this came from. The settings page uses it to find
+                # the library index of a row it just saved, so "show this one"
+                # can pin the real message instead of guessing at a number.
+                m["pack"] = stem
             out.extend(items)
             loaded.append(f"{os.path.basename(path)}({len(items)})")
         except Exception as exc:
@@ -89,7 +94,7 @@ def load_messages(packs_dir=None, holidays_dir=None):
     else:
         print(f"packs   NO MESSAGES LOADED from {d} -- running on the built-in pair",
               flush=True)
-        out = list(FALLBACK)
+        out = [dict(m, pack="fallback") for m in FALLBACK]
     return out, loaded, bad
 
 
@@ -567,6 +572,15 @@ def list_packs() -> list:
 
 
 
+def pack_indices(stem: str) -> list:
+    """Where this pack's messages sit in MESSAGES, in the pack's own order.
+
+    Read off the loaded library, not recomputed from the glob, so it cannot
+    drift from what the sign is actually holding.
+    """
+    return [i for i, m in enumerate(MESSAGES) if m.get("pack") == stem]
+
+
 def _current_index_locked():
     """What every screen should be showing right now. Caller holds _lock.
 
@@ -1039,7 +1053,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 with open(full, encoding="utf-8") as fh:
-                    self._json({"name": stem, "messages": json.load(fh)})
+                    self._json({"name": stem, "messages": json.load(fh),
+                                "indices": pack_indices(stem)})
             except Exception as exc:
                 self._json({"error": f"{stem}.json will not parse: {exc}"}, 500)
             return
@@ -1134,6 +1149,7 @@ class Handler(BaseHTTPRequestHandler):
             reload_messages()
             self._json({"ok": True, "name": stem, "count": len(clean),
                         "packs": list_packs(), "packs_bad": PACKS_BAD,
+                        "indices": pack_indices(stem),
                         "total_messages": len(MESSAGES)})
             return
 

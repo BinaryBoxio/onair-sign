@@ -72,20 +72,54 @@
   .note.warn { color: var(--warn); }
   .note ul { margin: 6px 0 0 18px; }
 
-  table { width: 100%; border-collapse: collapse; margin-top: 14px; }
-  th {
-    text-align: left; font-family: var(--mono); font-size: 10px;
-    letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-faint);
-    padding: 0 6px 6px; font-weight: normal;
+  /* A message is shown the way the sign shows it: black ground, the big
+     words in the colour you picked, the second line in grey underneath. You
+     are typing into a small sign, not filling in a spreadsheet, so there is
+     nothing to imagine between the form and the wall. */
+  .card {
+    border: 1px solid var(--edge); border-radius: 12px; overflow: hidden;
+    background: #0B0E13; margin-top: 12px;
   }
-  td { padding: 4px 6px; vertical-align: middle; }
-  td input, td select { padding: 8px; font-size: 13px; }
+  .screen { background: #000; padding: 15px 16px 14px; }
+  .screen .bar {
+    height: 4px; width: 54px; border-radius: 2px; margin-bottom: 13px;
+    transition: background 300ms ease, box-shadow 300ms ease;
+  }
+  .screen input {
+    background: transparent; border: 0; border-radius: 0; padding: 0;
+    min-height: 0; width: 100%;
+  }
+  .screen input:focus { outline: none; }
+  .screen .big {
+    font-family: var(--display); font-size: 30px; font-weight: 700;
+    line-height: 1.02; letter-spacing: -0.015em; text-transform: uppercase;
+  }
+  .screen .big::placeholder { color: rgba(255,255,255,0.22); }
+  .screen .small {
+    font-family: var(--mono); font-size: 13px; letter-spacing: 0.06em;
+    color: var(--ink-sub); margin-top: 11px;
+  }
+  .screen .small::placeholder { color: var(--ink-faint); }
+  .ctl {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    padding: 10px 12px; border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .ctl select { width: auto; flex: 0 0 auto; font-size: 12px; padding: 7px 8px; }
+  .ctl .gap { flex: 1 1 10px; }
   .swatch {
-    width: 36px; height: 36px; border-radius: 7px; border: 1px solid var(--edge);
-    padding: 0; background: #000; cursor: pointer; min-height: 0;
+    width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--edge);
+    padding: 0; background: #000; cursor: pointer; min-height: 0; flex: 0 0 auto;
   }
-  .msgs { overflow-x: auto; }
-  .msgs table { min-width: 560px; }
+  .chips { display: flex; gap: 5px; flex: 0 1 auto; flex-wrap: wrap; }
+  .chip {
+    width: 21px; height: 21px; border-radius: 50%; padding: 0; min-height: 0;
+    border: 1px solid rgba(255,255,255,0.16); cursor: pointer;
+  }
+  .chip.on { border-color: #FFF; box-shadow: 0 0 0 2px rgba(255,255,255,0.18); }
+  .count {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+    letter-spacing: 0.08em; text-transform: uppercase; margin-top: 14px;
+  }
 
   dl { font-family: var(--mono); font-size: 13px; margin-top: 12px; }
   dl div { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
@@ -188,24 +222,21 @@
     </div>
   </div>
 
-  <div class="msgs">
-    <table>
-      <thead><tr>
-        <th style="width:38px"></th>
-        <th>Big words</th>
-        <th>Second line</th>
-        <th style="width:120px">Holiday</th>
-        <th style="width:44px"></th>
-      </tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-  </div>
+  <div class="count" id="pack-count"></div>
+  <div id="rows"></div>
 
   <div class="actions">
     <button id="add-row">Add a message</button>
     <button class="go" id="save-pack">Save messages</button>
     <span class="note" id="pack-note"></span>
   </div>
+  <p class="hint" style="margin-top:12px">
+    Type as many as you like. Pick a colour with the dot on the left or the
+    round swatches beside it, and the words change colour as you type, the
+    same colour the sign will be. Leave the holiday box on <em>all year</em>
+    for a message that can show any day. <em>Show on the sign</em> saves the
+    pack and puts that one up straight away, until midnight.
+  </p>
 </section>
 
 <section>
@@ -343,53 +374,147 @@
     return [1, 2, 3].map(function (i) { return parseInt(m[i], 16); }).join(" ");
   }
 
+  // Colours that read well as big glowing type on a black wall. The picker
+  // takes any colour at all; these are just the ones you reach for.
+  var PRESETS = ["#FF2B36", "#FF7A1A", "#FFC400", "#46D62B", "#19D3C5",
+                 "#3B82F6", "#A855F7", "#FF4FA3", "#FFFFFF"];
+
   function addRow(m) {
     m = m || { title: "", sub: "", rgb: "255 43 54", season: null };
-    var tr = document.createElement("tr");
+    var card = document.createElement("div");
+    card.className = "card";
 
-    var tdC = document.createElement("td");
+    var screen = document.createElement("div");
+    screen.className = "screen";
+    var bar = document.createElement("div");
+    bar.className = "bar";
+    var t = document.createElement("input");
+    t.className = "big"; t.value = m.title || "";
+    t.maxLength = LIMITS.max_title || 40; t.placeholder = "ON AIR";
+    var sub = document.createElement("input");
+    sub.className = "small"; sub.value = m.sub || "";
+    sub.maxLength = LIMITS.max_sub || 70; sub.placeholder = "do not knock";
+    screen.appendChild(bar); screen.appendChild(t); screen.appendChild(sub);
+
+    var ctl = document.createElement("div");
+    ctl.className = "ctl";
     var col = document.createElement("input");
     col.type = "color"; col.className = "swatch"; col.value = rgbToHex(m.rgb);
-    tdC.appendChild(col); tr.appendChild(tdC);
 
-    var tdT = document.createElement("td");
-    var t = document.createElement("input");
-    t.value = m.title || ""; t.maxLength = LIMITS.max_title || 40;
-    t.placeholder = "ON AIR";
-    tdT.appendChild(t); tr.appendChild(tdT);
+    var chips = document.createElement("div");
+    chips.className = "chips";
+    var chipEls = PRESETS.map(function (hex) {
+      var c = document.createElement("button");
+      c.className = "chip"; c.style.background = hex; c.title = hex;
+      c.addEventListener("click", function () { col.value = hex; paint(); });
+      chips.appendChild(c);
+      return c;
+    });
 
-    var tdS = document.createElement("td");
-    var sub = document.createElement("input");
-    sub.value = m.sub || ""; sub.maxLength = LIMITS.max_sub || 70;
-    sub.placeholder = "do not knock";
-    tdS.appendChild(sub); tr.appendChild(tdS);
-
-    var tdSe = document.createElement("td");
     var sel = document.createElement("select");
     var none = document.createElement("option");
     none.value = ""; none.textContent = "all year";
     sel.appendChild(none);
-    SEASONS.forEach(function (s) {
+    SEASONS.forEach(function (sn) {
       var o = document.createElement("option");
-      o.value = s; o.textContent = s;
+      o.value = sn; o.textContent = sn;
       sel.appendChild(o);
     });
     sel.value = m.season || "";
-    tdSe.appendChild(sel); tr.appendChild(tdSe);
 
-    var tdX = document.createElement("td");
+    var gap = document.createElement("div");
+    gap.className = "gap";
+
+    var show = document.createElement("button");
+    show.className = "small"; show.textContent = "Show on the sign";
+    show.addEventListener("click", function () { showThisOne(card, show); });
+
     var x = document.createElement("button");
     x.className = "small danger"; x.textContent = "\u00d7";
     x.title = "remove this message";
-    x.addEventListener("click", function () { tr.remove(); });
-    tdX.appendChild(x); tr.appendChild(tdX);
+    x.addEventListener("click", function () { card.remove(); countRows(); });
 
-    tr._read = function () {
+    ctl.appendChild(col); ctl.appendChild(chips); ctl.appendChild(sel);
+    ctl.appendChild(gap); ctl.appendChild(show); ctl.appendChild(x);
+    card.appendChild(screen); card.appendChild(ctl);
+
+    // The words wear the colour, and the bar glows with it, exactly as the
+    // kiosk paints them. Picking a colour shows you the sign, not a swatch.
+    function paint() {
+      var hex = col.value;
+      // The sign paints the WORDS WHITE and puts the colour in the glow and
+      // the bar. A preview that tinted the letters themselves looked better
+      // and lied: you would pick a colour here and the wall would not match.
+      t.style.color = "#FFFFFF";
+      t.style.textShadow = "0 0 22px " + hex + "73";
+      bar.style.background = hex;
+      bar.style.boxShadow = "0 0 16px " + hex + "cc";
+      var up = hex.toUpperCase();
+      chipEls.forEach(function (c, k) {
+        c.className = "chip" + (PRESETS[k].toUpperCase() === up ? " on" : "");
+      });
+    }
+    col.addEventListener("input", paint);
+    paint();
+
+    card._read = function () {
       var o = { title: t.value.trim(), sub: sub.value.trim(), rgb: hexToRgb(col.value) };
       if (sel.value) o.season = sel.value;
       return o;
     };
-    $("rows").appendChild(tr);
+    card._title = function () { return t.value.trim(); };
+    $("rows").appendChild(card);
+    countRows();
+    return card;
+  }
+
+  function countRows() {
+    var n = $("rows").children.length;
+    $("pack-count").textContent =
+      n + (n === 1 ? " message in " : " messages in ") + (PACK || "this pack");
+  }
+
+  // Put one row on the sign. It has to exist in the library before it can be
+  // pinned, so this saves the pack first, then pins by the index the sign
+  // itself reported, then READS THE SIGN BACK: a 200 is not proof that the
+  // wall changed, so the note only says it is up when /state agrees.
+  function showThisOne(card, button) {
+    var cards = Array.prototype.slice.call($("rows").children);
+    var at = cards.indexOf(card);
+    var want = card._title();
+    if (!want) { note($("pack-note"), "give it some big words first", "bad"); return; }
+    var msgs = cards.map(function (c) { return c._read(); });
+    button.disabled = true;
+    note($("pack-note"), "saving and putting it up...", "");
+    post("/packs/" + encodeURIComponent(PACK), { messages: msgs }).then(function (res) {
+      if (!(res.ok && res.data.ok)) {
+        note($("pack-note"), res.data.error || "refused", "bad", res.data.problems);
+        return null;
+      }
+      var idx = (res.data.indices || [])[at];
+      if (idx === undefined) {
+        note($("pack-note"), "saved, but the sign did not say where this one "
+             + "landed, so it was not put up", "warn");
+        return null;
+      }
+      return post("/set", { mode: "pinned", index: idx });
+    }).then(function (res) {
+      if (!res) return;
+      if (!res.ok) { note($("pack-note"), res.data.error || "could not pin it", "bad"); return; }
+      return fetch("/state", { cache: "no-store" }).then(function (r) { return r.json(); })
+        .then(function (d) {
+          var now = ((d.messages || [])[d.showing] || {}).title || "";
+          if (now.toUpperCase() === want.toUpperCase()) {
+            note($("pack-note"), "the sign is showing it now, until midnight", "ok");
+          } else {
+            note($("pack-note"), "saved, but the sign is showing \u201c" + now
+                 + "\u201d, not yours", "warn");
+          }
+          loadStatus();
+        });
+    }).catch(function () {
+      note($("pack-note"), "could not reach the sign", "bad");
+    }).then(function () { button.disabled = false; });
   }
 
   function loadPacks() {
@@ -421,6 +546,7 @@
   function loadPack(name) {
     PACK = name;
     $("rows").textContent = "";
+    countRows();
     return fetch("/packs/" + encodeURIComponent(name), { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
@@ -446,6 +572,7 @@
     PACK = name;
     $("rows").textContent = "";
     addRow();
+    countRows();
     note($("pack-note"), "new pack " + name + ". It is created when you save.", "");
     var sel = $("pack"), o = document.createElement("option");
     o.value = name; o.textContent = name + " (0)";
@@ -453,7 +580,7 @@
   });
 
   $("save-pack").addEventListener("click", function () {
-    var msgs = Array.prototype.map.call($("rows").children, function (tr) { return tr._read(); });
+    var msgs = Array.prototype.map.call($("rows").children, function (c) { return c._read(); });
     note($("pack-note"), "saving...", "");
     post("/packs/" + encodeURIComponent(PACK), { messages: msgs }).then(function (res) {
       if (res.ok && res.data.ok) {

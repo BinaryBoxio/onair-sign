@@ -129,6 +129,14 @@ weather, the rotation, and your own messages. It writes `config.json` and
 `packs/local-*.json`, which are the same two files described here, so the page
 and a text editor are interchangeable and neither hides anything from the other.
 
+Under **Your messages** each entry is drawn the way the sign draws it: black
+ground, the big words in white, the colour in the glow and the little bar. Type
+into it and that is the message. The square on the left opens your browser's
+colour picker for any colour at all; the round swatches beside it are nine that
+read well as big type across a room. *Add a message* gives you another, as many
+as you want, and *Show on the sign* saves the pack and puts that one up until
+midnight, so you can stand back and look at it before you keep it.
+
 Everything below is what the page is writing, and what to do when you want
 something the page does not cover: a holiday window of your own, the bulb, or a
 message with a `bulb_rgb` trick.
