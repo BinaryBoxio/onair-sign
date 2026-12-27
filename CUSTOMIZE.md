@@ -141,6 +141,12 @@ needs them to be exact.
 `--weather-station` reads your own ESPHome weather station's event stream over
 your LAN. Nothing goes to a cloud service and the reading never leaves the house.
 
+The line is kept short on purpose, because it sits a few inches under the
+status's own second line and two long lines of the same small type read as one
+block of fine print from across the room. A quiet day with a station reporting is
+`43°F · SSW 7 mph` and nothing else; rain, snow or a warning gets added only when
+there is something to say.
+
 Either half can be used without the other, and the sign distinguishes carefully
 between the two kinds of silence. A source you never configured says nothing. A
 source you DID configure and cannot be read says `station offline` or

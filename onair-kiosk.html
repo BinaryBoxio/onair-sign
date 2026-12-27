@@ -14,8 +14,10 @@
      the LG, or an overscanned HDMI mode. */
   :root {
     --ground:  #07080A;
-    --ink:     #FFFFFF;
-    --ink-dim: #6B7482;
+    --ink:       #FFFFFF;
+    --ink-sub:   #8A94A3;    /* the status's own second line */
+    --ink-dim:   #6B7482;    /* the readout: weather */
+    --ink-faint: #4A515C;    /* chrome: mode and time */
     --st:      255 43 54;
 
     --display: 'DejaVu Sans Condensed', 'Liberation Sans Narrow', 'Arial Narrow', 'Helvetica Neue', sans-serif;
@@ -46,7 +48,7 @@
                                     otherwise #titlewrap tracks the font size
                                     and the autofit feeds back on itself */
     min-height: 0;
-    padding: 4vh 5vw 1.5vh;      /* the margin the text autofits inside */
+    padding: 4vh 5vw 2.6vh;      /* the margin the text autofits inside */
   }
   #card {
     display: grid;
@@ -87,37 +89,49 @@
     font-family: var(--mono);
     font-size: 2.5vh;
     letter-spacing: 0.06em;
-    color: var(--ink-dim);
+    color: var(--ink-sub);
     min-height: 3vh;
   }
+  /* The readout, not the message. A hairline rule and a step down in
+     brightness separate the two: with the weather at the sub-line's size,
+     four lines of identical grey mono ran together into one block of fine
+     print and you could not tell the status from the forecast at a glance. */
   footer {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0 6vw 3.2vh;
+    padding: 0 5vw 3.2vh;
     font-family: var(--mono);
-    font-size: 2vh;
-    color: var(--ink-dim);
     letter-spacing: 0.05em;
   }
-  #link { display: flex; align-items: center; gap: 1vw; }
-  /* The weather reads at the sub-line's size, so it is legible from across
-     the room. It gets a line of its own rather than sharing one with the
-     time, because at this size a long forecast would wrap into the clock.
-     It takes no height at all when there is nothing honest to say. */
+  footer::before {
+    content: "";
+    display: block;
+    height: 1px;
+    background: rgba(255,255,255,0.07);
+    margin-bottom: 1.6vh;
+  }
+  /* The weather reads at the sub-line's size so it is legible from across the
+     room, on a line of its own and aligned to the same left margin as the
+     status: right-aligned it floated loose, and sharing a line with the clock
+     a long forecast wrapped into it. It takes no height at all when there is
+     nothing honest to say. */
   #wx {
-    flex-basis: 100%;
-    text-align: right;
-    margin-top: 0.6vh;
     font-size: 2.5vh;
     color: var(--ink-dim);
     letter-spacing: 0.04em;
+    margin-bottom: 1.3vh;
   }
   #wx:empty { display: none; }
   #wx.stale { color: #8A7030; }
   #wx.alert { color: #D4651F; }
+  /* Mode and time: reference only, dimmer and smaller than anything above. */
+  #chrome {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 1.8vh;
+    color: var(--ink-faint);
+  }
+  #link { display: flex; align-items: center; gap: 1vw; }
   #dot {
     width: 1.4vh; height: 1.4vh;
     min-width: 8px; min-height: 8px;
@@ -133,6 +147,7 @@
   body.offline { --st: 40 46 54; }
   body.offline #title { color: #2A303A; text-shadow: none; }
   body.offline #sub   { color: #232932; }
+  body.offline #chrome { color: #232932; }
   body.offline #wash  { background: none; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -186,9 +201,11 @@
   </div>
 </main>
 <footer>
-  <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
-  <div id="clock">--:--</div>
   <div id="wx"></div>
+  <div id="chrome">
+    <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
+    <div id="clock">--:--</div>
+  </div>
 </footer>
 
 <div id="picker">
@@ -378,7 +395,10 @@
           if (owned || d.mode === "pinned") { stopCycle(); show(lib[cur]); }
           else { at = 0; step(false); }
         })
-        .catch(function () { online(false, "server unreachable"); });
+        .catch(function () {
+          online(false, "server unreachable");
+          paintWeather(null);
+        });
     }
     sync();
     setInterval(sync, 2000);

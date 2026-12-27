@@ -30,9 +30,9 @@ sign nobody obeys.
 - **Holidays arrive and leave on their own.** `holidays/` has one file per
   holiday, and nothing in a file shows outside that holiday's dates. Write them
   once; they come back next year without being touched.
-- **An optional weather line** under the clock: what it is doing outside, from
-  your own weather station if you have one, and what is coming, from the US
-  National Weather Service. Both off until you turn them on.
+- **An optional weather line** along the foot of the sign: what it is doing
+  outside, from your own weather station if you have one, and what is coming,
+  from the US National Weather Service. Both off until you turn them on.
 - **Optional smart bulb.** A Tuya / Smart Life color bulb outside the door can
   hold the color of whatever the sign is showing. Every color change is read back
   from the bulb, and a bulb that cannot be read reports as not OK rather than as

@@ -235,17 +235,19 @@ def summarize(station, forecast):
     that looks like a design choice is how a dead sensor goes unnoticed.
     """
     bits = []
+    live = bool(station.get("ok")) and not station.get("stale")
     if _unconfigured(station) and _unconfigured(forecast):
         return None
     if _unconfigured(station):
         pass
-    elif station.get("ok") and not station.get("stale"):
+    elif live:
         t = station.get("temp_f")
         if t is not None:
             bits.append(f"{round(t)}\u00b0F")
         w, d = station.get("wind_mph"), station.get("wind_from")
         if w is not None:
-            bits.append("calm" if w < 1 else f"wind {round(w)} mph{' ' + d if d else ''}")
+            bits.append("calm" if w < 1
+                        else f"{d + ' ' if d else ''}{round(w)} mph")
     elif station.get("stale"):
         bits.append("station quiet")
     else:
@@ -255,7 +257,12 @@ def summarize(station, forecast):
         bits.append(forecast["alert"].upper())
     elif forecast.get("coming"):
         bits.append(forecast["coming"])
-    elif forecast.get("ok") and forecast.get("now_text"):
+    elif forecast.get("ok") and forecast.get("now_text") and not live:
+        # The NWS short forecast describes the hour you are already standing
+        # in, which a station on the wall measures better and more locally.
+        # Printed beside a live reading it made the longest part of the line
+        # the most redundant part of it, so it only speaks when nothing else
+        # can say what it is doing outside right now.
         bits.append(forecast["now_text"].lower())
     elif _unconfigured(forecast):
         pass

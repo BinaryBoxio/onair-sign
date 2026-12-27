@@ -44,7 +44,7 @@ See [docs/HARDWARE.md](docs/HARDWARE.md) for cheaper builds.
 Optional, both covered later:
 
 - A **color smart bulb** outside the door, which follows the sign's color.
-- A **weather line** under the clock.
+- A **weather line** along the foot of the sign.
 
 ---
 
@@ -180,6 +180,10 @@ What it will and will not say:
   speaks up when something is actually coming.
 - A National Weather Service watch or warning overrides the numbers and shows in
   amber, whatever the percentages say.
+- With a station reporting, the forecast's description of the current hour is
+  left off. Your own station measures that better, and printing both made the
+  longest part of the line the most redundant part of it. Without a station it
+  is the only thing that can say what it is doing outside, so it stays.
 
 To change these settings on an installed service:
 
