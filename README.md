@@ -13,16 +13,20 @@ sign nobody obeys.
 
 ## What it does
 
+- **Two ways to drive it, and you can mix them freely.** Set the status yourself
+  when it matters, or leave it alone and let it pick a new one every day. You do
+  not have to choose once: setting one by hand is always a tap away, and the
+  sign goes back to running itself the next morning.
+- **Set it yourself.** Tap the sign, or use the phone remote at `/control`, and
+  your pick holds **until midnight**. So a status you put up on Tuesday is not
+  still up on Friday, which is how a sign stops being believed.
+- **Or let it pick.** Each day it chooses on its own, from the holiday set when
+  a holiday is running and the everyday set otherwise. Stable all day, different
+  tomorrow, and it will not repeat until it has used the whole set.
+- **Your own words.** Every status is a line in a plain text file you edit, so
+  "FEEDING THE GOATS" is one line away. Nothing is baked into the code.
 - **One status, every screen.** The server owns the clock, so a wall panel, a TV,
   and a phone all show the same message. Nothing drifts.
-- **A status of the day.** Each day it picks a new one on its own, from the
-  holiday set when a holiday is running and from the everyday set otherwise.
-  Stable all day, different tomorrow, and it will not repeat until it has used
-  the whole set.
-- **Pick one by hand and it holds until midnight**, then the day takes over
-  again. So a status you set on Tuesday is not still up on Friday.
-- **A phone remote** at `/control`: tap a message, tap STATUS OF THE DAY or
-  CYCLE ALL.
 - **Holidays arrive and leave on their own.** `holidays/` has one file per
   holiday, and nothing in a file shows outside that holiday's dates. Write them
   once; they come back next year without being touched.
