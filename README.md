@@ -15,20 +15,28 @@ sign nobody obeys.
 
 - **One status, every screen.** The server owns the clock, so a wall panel, a TV,
   and a phone all show the same message. Nothing drifts.
-- **A status of the day.** Each day it picks a new one on its own, from a
-  seasonal set when a season is running (Halloween, Thanksgiving, Christmas) and
-  from the everyday set otherwise. Stable all day, different tomorrow, and it
-  will not repeat until it has used the whole set.
+- **A status of the day.** Each day it picks a new one on its own, from the
+  holiday set when a holiday is running and from the everyday set otherwise.
+  Stable all day, different tomorrow, and it will not repeat until it has used
+  the whole set.
 - **Pick one by hand and it holds until midnight**, then the day takes over
   again. So a status you set on Tuesday is not still up on Friday.
 - **A phone remote** at `/control`: tap a message, tap STATUS OF THE DAY or
   CYCLE ALL.
+- **Holidays arrive and leave on their own.** `holidays/` has one file per
+  holiday, and nothing in a file shows outside that holiday's dates. Write them
+  once; they come back next year without being touched.
+- **An optional weather line** under the clock: what it is doing outside, from
+  your own weather station if you have one, and what is coming, from the US
+  National Weather Service. Both off until you turn them on.
 - **Optional smart bulb.** A Tuya / Smart Life color bulb outside the door can
   hold the color of whatever the sign is showing. Every color change is read back
   from the bulb, and a bulb that cannot be read reports as not OK rather than as
   holding a color it never took.
-- **No cloud, no account, no internet.** It is one Python file and the standard
-  library. It keeps working when the internet does not.
+- **Screens update themselves.** Change the page and every screen picks it up
+  within seconds. You do not walk around the house reloading browsers.
+- **No cloud, no account, no sign-up.** It is Python and the standard library.
+  Everything but the forecast keeps working when the internet does not.
 
 ## Hardware
 
@@ -43,36 +51,29 @@ Anything that runs Python 3.9+ and anything with a browser. The reference build:
 A spare tablet, an old phone, or a TV browser works just as well as a panel. See
 [docs/HARDWARE.md](docs/HARDWARE.md).
 
-## Install
-
-On the machine that will serve it:
+## Try it right now
 
 ```bash
-git clone <this repo> onair
+git clone https://github.com/BinaryBoxio/onair-sign.git onair
 cd onair
 python3 onair_server.py          # port 8080
 ```
 
-Then open:
-
 | | |
 |---|---|
-| the sign | `http://<host>:8080/` |
-| the phone remote | `http://<host>:8080/control` |
+| the sign | `http://localhost:8080/` |
+| the phone remote | `http://localhost:8080/control` |
 
-On a Raspberry Pi that should come up by itself and run a full-screen browser:
+Nothing is installed and nothing is changed. Ctrl-C stops it.
 
-```bash
-bash install/install.sh
-```
-
-That installs a systemd service, starts the browser in kiosk mode at boot, and
-tells you what it did. It asks before it changes anything outside this folder.
+To put it on a door for real, including the kiosk browser, the service, the
+weather and the bulb: **[INSTALL.md](INSTALL.md)**, which starts at a blank SD
+card.
 
 ## Customize it
 
-Everything the sign can say lives in `packs/*.json`. Edit one, delete one, or
-add your own:
+Everything the sign can say lives in `packs/*.json` and `holidays/*.json`.
+Nothing is in the code. Edit one, delete one, or add your own:
 
 ```json
 [
@@ -82,19 +83,31 @@ add your own:
 
 `title` is the big line, `sub` the small one, `rgb` the color as three numbers.
 A file named `local-*.json` is yours and git ignores it, so your family's
-in-jokes never end up in a commit. Full detail, including seasons and the bulb's
-`bulb_rgb` trick for colors a lamp cannot emit:
+in-jokes never end up in a commit even if you fork this. Full detail, including
+holiday windows and the bulb's `bulb_rgb` trick for colors a lamp cannot emit:
 [CUSTOMIZE.md](CUSTOMIZE.md).
 
 ## A note on what is checked
 
-The sign reports what it could not do rather than going quiet. A pack that will
-not parse is named in the log and in `/state` and skipped, instead of taking the
-sign down. If no pack loads at all, the sign says so and runs on a built-in pair
-rather than showing a blank wall. The bulb reports `ok: false` with the error
-instead of the color it was last sent. If the time zone database is missing, the
-sign says which clock it is actually using, because a sign that rolls over at the
-wrong midnight is a sign that lies for a day.
+The sign reports what it could not do rather than going quiet. That is most of
+the design.
+
+- A pack that will not parse is named in the log and in `/state` and skipped,
+  instead of taking the sign down. If no pack loads at all, the sign says so and
+  runs on a built-in pair rather than showing a blank wall.
+- The bulb reports `ok: false` with the error instead of the color it was last
+  sent.
+- A weather reading older than ten minutes is reported as stale, never as
+  current. A configured station that cannot be reached says so. Weather you
+  never configured says nothing at all, because a source nobody asked for is not
+  a source that failed.
+- If the time zone database is missing, the sign says which clock it is actually
+  using, because a sign that rolls over at the wrong midnight is a sign that lies
+  for a day.
+- `/state` lists `clients`: every screen that has fetched the sign, by address,
+  with how many seconds ago. That is how you tell whether a screen is really
+  working, and it is the only honest way: a kiosk browser stuck on its own error
+  page still looks like a running kiosk browser to everything else.
 
 ## License
 

@@ -40,13 +40,18 @@ FALLBACK = [
 ]
 
 
-def load_messages(packs_dir=None):
-    """Every *.json in packs/, in filename order, concatenated.
+def load_messages(packs_dir=None, holidays_dir=None):
+    """Every *.json in packs/ and holidays/, in filename order, concatenated.
 
     This is the whole customization story: edit a pack, delete one, or drop in
     your own. A file named local-*.json is yours and git is told to ignore it,
     so a private family pack can sit beside the shipped ones without ever being
     committed.
+
+    packs/ is what the sign says all year. holidays/ is one file per holiday,
+    and nothing in it ever shows outside that holiday's dates, so the files can
+    stay where they are from one year to the next. Deleting a holiday file is
+    how you opt out of that holiday for good.
 
     A pack that will not parse is NAMED and SKIPPED rather than taking the sign
     down with it, because a blank wall tells you nothing about which file you
@@ -55,9 +60,14 @@ def load_messages(packs_dir=None):
     """
     import glob
 
-    d = packs_dir or os.path.join(HERE_DIR, "packs")
+    dirs = [packs_dir or os.path.join(HERE_DIR, "packs"),
+            holidays_dir or os.path.join(HERE_DIR, "holidays")]
+    d = dirs[0]
+    paths = []
+    for one in dirs:
+        paths.extend(sorted(glob.glob(os.path.join(one, "*.json"))))
     out, loaded, bad = [], [], []
-    for path in sorted(glob.glob(os.path.join(d, "*.json"))):
+    for path in paths:
         try:
             with open(path, encoding="utf-8") as fh:
                 items = json.load(fh)
@@ -95,8 +105,10 @@ MESSAGES, PACKS_LOADED, PACKS_BAD = load_messages()
 # ---------------------------------------------------------------------------
 SEASONS = {
     "halloween":    ((10, 18), (10, 31)),
-    "christmas":    ((12, 1), (12, 26)),
-    "nightmare":    ((10, 18), (12, 26)),
+    "thanksgiving": ((11, 1), (11, 30)),
+    "christmas":    ((12, 1), (12, 25)),
+    "nightmare":    ((10, 18), (12, 25)),
+    "newyear":      ((12, 26), (1, 2)),
 }
 
 PACIFIC = "America/Los_Angeles"
@@ -195,6 +207,7 @@ _ptt_owned = False   # True while the radio (not you) is holding the sign
 _ptt_prev = None     # what was showing before the radio took it, to restore on unkey
 _cycle_epoch = time.monotonic()   # when the current rotation started
 _bulb = {"enabled": False}        # door-bulb health, reported in /state
+_weather = {"enabled": False}     # outside conditions, reported in /state
 
 # Which screens have actually ASKED for the sign lately, by address.
 #
@@ -491,6 +504,83 @@ def bulb_watch(dev_id, key, ip, version, recheck=30.0):
             time.sleep(min(30, 2 * fails))
 
 
+def weather_watch(station_url=None, lat=None, lon=None,
+                  station_every=60.0, forecast_every=900.0):
+    """Keep the outside conditions fresh without ever blocking the sign.
+
+    Two clocks, because the two sources deserve different ones: the station is
+    on the LAN and costs nothing, so once a minute; the NWS is someone else's
+    service, so once every fifteen. Both reads happen HERE, in a daemon thread,
+    so a slow or hung source delays the weather and never the door.
+
+    A source that fails leaves its own half marked not ok, with the reason, and
+    the other half keeps working. A station reading older than weather.STALE_S
+    is marked stale rather than served as current: the whole point of putting
+    numbers on a wall is that someone trusts them, so a number nobody can date
+    is worse than no number.
+    """
+    global _weather
+    try:
+        import weather as wx
+    except Exception as exc:
+        _weather = {"enabled": False, "error": f"weather module not importable: {exc}"}
+        print(f"weather DISABLED: {_weather['error']}", flush=True)
+        return
+
+    station, forecast = {"ok": False, "error": "not read yet"}, {"ok": False, "error": "not read yet"}
+    station_at = forecast_at = 0.0
+
+    while True:
+        now = time.time()
+        try:
+            if now - station_at >= station_every:
+                station = wx.read_station(station_url)
+                station_at = now
+            if now - forecast_at >= forecast_every:
+                forecast = wx.read_forecast(lat, lon)
+                forecast_at = now
+
+            shown = dict(station)
+            age = time.time() - station_at
+            shown["stale"] = bool(station.get("ok")) and age > wx.STALE_S
+
+            _weather = {
+                "enabled": True,
+                "line": wx.summarize(shown, forecast),
+                "alert": forecast.get("alert"),
+                "stale": shown["stale"],
+                "station": shown,
+                "forecast": forecast,
+                "station_age_s": int(age),
+            }
+        except Exception as exc:
+            # A sign that goes dark because the weather thread tripped is a
+            # worse failure than a sign with no weather on it.
+            _weather = {"enabled": True, "line": None, "error": f"weather loop: {exc}"}
+        time.sleep(5)
+
+
+def _page_build():
+    """A token that changes when the kiosk page on disk changes.
+
+    THE FAILURE THIS CLOSES. A screen loads the page once and then polls /state
+    forever, so a change to the HTML reaches nobody: on 2026-12-22 the weather
+    went live on the server and both screens kept running the page they had
+    loaded hours earlier, with no element to put it in. Nothing was broken and
+    nothing showed, which is the worst shape a fault can take.
+
+    Fails toward NOT reloading. If the file cannot be stat'd this returns None
+    and the page leaves itself alone, because a reload loop on a wall sign is a
+    far worse fault than a stale page: one is unreadable, the other is merely
+    behind.
+    """
+    try:
+        st = os.stat(os.path.join(HERE, "onair-kiosk.html"))
+        return f"{int(st.st_mtime)}-{st.st_size}"
+    except OSError:
+        return None
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -519,6 +609,8 @@ class Handler(BaseHTTPRequestHandler):
             s = dict(_state)
             s["showing"] = _current_index_locked()
             s["bulb"] = dict(_bulb)
+            s["weather"] = dict(_weather)
+            s["page_build"] = _page_build()
             now, tz = _now_local()
             s["tz"] = tz
             s["local_date"] = now.date().isoformat()
@@ -614,6 +706,16 @@ def main():
                     help="Tuya colour bulb to hold on the sign's colour, by its Smart Life name")
     ap.add_argument("--bulb-ip", help="bulb LAN address (scanned for by id if omitted)")
     ap.add_argument("--bulb-version", type=float, default=3.3)
+    ap.add_argument("--weather-station", default=None, metavar="URL",
+                    help="an ESPHome weather station's SSE stream on your LAN, "
+                         "e.g. http://192.0.2.10/events (optional)")
+    ap.add_argument("--weather-lat", type=float, default=None, metavar="LAT",
+                    help="your latitude, for the US National Weather Service "
+                         "forecast (optional; US only)")
+    ap.add_argument("--weather-lon", type=float, default=None, metavar="LON",
+                    help="your longitude, paired with --weather-lat")
+    ap.add_argument("--no-weather", dest="weather", action="store_false",
+                    help="do not read the weather station or the forecast")
     ap.add_argument("--bulb-devices", default=os.path.join(HERE, "secrets", "tuya-devices.json"),
                     help="0600 JSON of name/id/key pulled from the Tuya cloud")
     args = ap.parse_args()
@@ -633,6 +735,20 @@ def main():
                              args=(dev["id"], dev["key"], args.bulb_ip, args.bulb_version),
                              daemon=True).start()
             print(f"bulb    {args.bulb!r} at {args.bulb_ip or 'scan'} follows the sign", flush=True)
+
+    if args.weather and (args.weather_station or
+                         (args.weather_lat is not None and args.weather_lon is not None)):
+        threading.Thread(
+            target=weather_watch,
+            kwargs={"station_url": args.weather_station,
+                    "lat": args.weather_lat, "lon": args.weather_lon},
+            daemon=True).start()
+    elif args.weather:
+        print("weather OFF: no --weather-station and no --weather-lat/--weather-lon",
+              flush=True)
+        print("weather station + NWS forecast follow the sign", flush=True)
+    else:
+        print("weather DISABLED (--no-weather)", flush=True)
 
     if args.rigctld:
         rc_host, _, rc_port = args.rigctld.partition(":")

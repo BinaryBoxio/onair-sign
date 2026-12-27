@@ -1,29 +1,5 @@
 [
   {
-    "title": "DO NOT FEED THE GOBLINS",
-    "sub": "they live here. they have names.",
-    "rgb": "124 58 237",
-    "season": "halloween"
-  },
-  {
-    "title": "WHO CUT THE CHEESE",
-    "sub": "it was the ghost. it is always the ghost.",
-    "rgb": "132 204 22",
-    "season": "halloween"
-  },
-  {
-    "title": "CANDY TAX",
-    "sub": "dad audits the bag. twice.",
-    "rgb": "244 63 94",
-    "season": "halloween"
-  },
-  {
-    "title": "BOO",
-    "sub": "that's it. that's the whole status.",
-    "rgb": "236 236 240",
-    "season": "halloween"
-  },
-  {
     "title": "SOME ASSEMBLY REQUIRED",
     "sub": "the instructions are upside down",
     "rgb": "22 163 74",
@@ -178,29 +154,5 @@
     "sub": "day 19 of the same song",
     "rgb": "132 204 22",
     "season": "christmas"
-  },
-  {
-    "title": "WHAT'S THIS?",
-    "sub": "what's this? ...WHAT'S THIS?",
-    "rgb": "190 242 100",
-    "season": "nightmare"
-  },
-  {
-    "title": "THIS IS HALLOWEEN",
-    "sub": "in December. we do not make the rules.",
-    "rgb": "249 115 22",
-    "season": "nightmare"
-  },
-  {
-    "title": "KIDNAP THE SANDY CLAWS",
-    "sub": "Lock, Shock and Barrel are grounded",
-    "rgb": "124 58 237",
-    "season": "nightmare"
-  },
-  {
-    "title": "JACK IS IN CHARGE",
-    "sub": "this is going great. probably.",
-    "rgb": "212 212 216",
-    "season": "nightmare"
   }
 ]

@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ON AIR">
-<title>Kaos On-Air</title>
+<title>On Air</title>
 <style>
   /* Sized off viewport units so it survives any panel: the 10.1" 1024x600,
      the LG, or an overscanned HDMI mode. */
@@ -93,6 +93,7 @@
   footer {
     position: relative;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     padding: 0 6vw 3.2vh;
@@ -102,6 +103,21 @@
     letter-spacing: 0.05em;
   }
   #link { display: flex; align-items: center; gap: 1vw; }
+  /* The weather reads at the sub-line's size, so it is legible from across
+     the room. It gets a line of its own rather than sharing one with the
+     time, because at this size a long forecast would wrap into the clock.
+     It takes no height at all when there is nothing honest to say. */
+  #wx {
+    flex-basis: 100%;
+    text-align: right;
+    margin-top: 0.6vh;
+    font-size: 2.5vh;
+    color: var(--ink-dim);
+    letter-spacing: 0.04em;
+  }
+  #wx:empty { display: none; }
+  #wx.stale { color: #8A7030; }
+  #wx.alert { color: #D4651F; }
   #dot {
     width: 1.4vh; height: 1.4vh;
     min-width: 8px; min-height: 8px;
@@ -172,6 +188,7 @@
 <footer>
   <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
   <div id="clock">--:--</div>
+  <div id="wx"></div>
 </footer>
 
 <div id="picker">
@@ -211,6 +228,7 @@
   var elDot   = document.getElementById("dot");
   var elLink  = document.getElementById("linktext");
   var elClock = document.getElementById("clock");
+  var elWx    = document.getElementById("wx");
 
   var elWrap = document.getElementById("titlewrap");
 
@@ -263,6 +281,37 @@
     }, 380);
   }
 
+  // The weather never guesses. The server sends a line only when it could
+  // actually read something, so an empty line here means the sources are down
+  // and the footer simply says nothing rather than showing the last numbers it
+  // happened to see.
+  // A screen loads this page once and then polls /state forever, so a change
+  // to the page itself used to reach nobody: the weather went live on the
+  // server and both screens kept running the HTML they had loaded hours
+  // earlier, with nowhere to put it. Nothing broke and nothing showed.
+  //
+  // So the server sends a token that changes when the page on disk changes,
+  // and a screen that sees a new one reloads itself once. It reloads only when
+  // the token DIFFERS from the one this page booted with, and never when the
+  // server cannot produce one, because a reload loop on a wall sign is worse
+  // than a page that is merely behind.
+  var bootBuild = null, reloading = false;
+  function checkBuild(build) {
+    if (!build || reloading) return;
+    if (bootBuild === null) { bootBuild = build; return; }
+    if (build !== bootBuild) {
+      reloading = true;
+      setTimeout(function () { location.reload(); }, 1500);
+    }
+  }
+
+  function paintWeather(w) {
+    if (!elWx) return;
+    if (!w || !w.line) { elWx.textContent = ""; elWx.className = ""; return; }
+    elWx.textContent = w.line;
+    elWx.className = w.alert ? "alert" : (w.stale ? "stale" : "");
+  }
+
   function online(ok, label) {
     document.body.classList.toggle("offline", !ok);
     elDot.classList.toggle("down", !ok);
@@ -310,6 +359,8 @@
                          : d.mode === "daily"
                            ? "status of the day" + (d.season ? " · " + d.season : "")
                            : "cycling");
+          paintWeather(d.weather);
+          checkBuild(d.page_build);
           if (d.messages && d.messages.length &&
               JSON.stringify(d.messages) !== JSON.stringify(lib)) {
             lib = d.messages;

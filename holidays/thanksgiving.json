@@ -1,0 +1,51 @@
+[
+  {
+    "title": "THANKSGIVING PROTOCOL",
+    "sub": "eat. nap. repeat.",
+    "rgb": "245 158 11",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "THE TURKEY IS AT 162",
+    "sub": "I have a thermometer and I will use it",
+    "rgb": "217 119 6",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "SECOND PLATE",
+    "sub": "this is research",
+    "rgb": "180 83 9",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "WHO ATE ALL THE ROLLS",
+    "sub": "I have a list. you are on it.",
+    "rgb": "202 138 4",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "FAMILY ASSEMBLED",
+    "sub": "volume high. instructions missing.",
+    "rgb": "234 88 12",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "NAP MODE ENGAGED",
+    "sub": "wake me for pie. only pie.",
+    "rgb": "161 98 7",
+    "season": "thanksgiving"
+  },
+  {
+    "title": "GRAVY INCIDENT",
+    "sub": "we do not talk about it",
+    "rgb": "150 75 25",
+    "season": "thanksgiving",
+    "bulb_rgb": "120 55 10"
+  },
+  {
+    "title": "THANKFUL, TECHNICALLY",
+    "sub": "for whoever did NOT touch my tools",
+    "rgb": "251 146 60",
+    "season": "thanksgiving"
+  }
+]

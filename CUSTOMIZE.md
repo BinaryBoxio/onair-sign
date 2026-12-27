@@ -19,15 +19,22 @@ Everything the sign can say is in `packs/`. Nothing is in the code.
 
 ## Packs
 
-Every `*.json` in `packs/` is loaded in filename order and concatenated, which
-is why the shipped ones are numbered. To make your own, drop a file in:
+Two folders, loaded in filename order and concatenated.
+
+| folder | when its messages can appear |
+|---|---|
+| `packs/` | all year |
+| `holidays/` | only during that holiday's dates |
+
+The shipped packs are numbered so their order is obvious. To make your own, drop
+a file in:
 
 ```
 packs/50-my-house.json
 ```
 
-A file named `local-*.json` anywhere in `packs/` is ignored by git, so put the
-ones about your own family there and they will not be committed if you fork this.
+A file named `local-*.json` in either folder is ignored by git, so put the ones
+about your own family there and they will not be committed if you fork this.
 
 To remove a whole category, delete its file. To rename or reorder, rename the
 file. The server names any pack it could not read, both in its log and in
@@ -40,24 +47,43 @@ Restart the server after editing:
 sudo systemctl restart onair      # or just rerun the script
 ```
 
-## Seasons
+## Holidays
 
-A message with a `season` only appears while that season is running, and while
-ANY season is running the status of the day comes from the seasonal set instead
-of the everyday one. Windows are at the top of `onair_server.py`:
+One file per holiday in `holidays/`, and every message in it carries a `season`
+naming its window:
+
+```
+holidays/christmas.json      every message has  "season": "christmas"
+holidays/new-year.json       every message has  "season": "newyear"
+```
+
+A message with a `season` only appears while that window is open, and while ANY
+window is open the status of the day comes from the holiday set instead of the
+everyday one. The windows are at the top of `onair_server.py`:
 
 ```python
 SEASONS = {
     "halloween":    ((10, 18), (10, 31)),
-    "thanksgiving": ((11, 10), (11, 30)),
-    "christmas":    ((12, 1), (12, 26)),
-    "nightmare":    ((10, 18), (12, 26)),
+    "thanksgiving": ((11, 1), (11, 30)),
+    "christmas":    ((12, 1), (12, 25)),
+    "nightmare":    ((10, 18), (12, 25)),
+    "newyear":      ((12, 26), (1, 2)),
 }
 ```
 
-`(month, day)` to `(month, day)`, inclusive, and a season may wrap the new year.
-Add your own — a birthday week, a vacation, the first day of school — by adding a
-window here and tagging messages with its name.
+`(month, day)` to `(month, day)`, inclusive, and a window may wrap the new year,
+as New Year does. Add your own, a birthday week or the first day of school, by
+adding a window here and a file in `holidays/` whose messages name it.
+
+**You never have to clear a holiday out.** Christmas messages stop on the 26th by
+themselves and come back on December 1st next year. Deleting the file is how you
+opt out of a holiday for good; nothing else does anything.
+
+Two things the sign checks, because both bite quietly:
+
+- A window with no messages means the sign names a holiday it cannot display.
+- A message whose `season` is not a real window can never be shown at all, and
+  looks exactly like a message you simply have not seen yet.
 
 ## The status of the day
 
@@ -95,6 +121,31 @@ Every color change is read back from the bulb and re-checked every 30 seconds. A
 bulb that was switched off at the wall comes back white, and the watcher notices
 and re-colors it. If it cannot be reached, `/state` reports `bulb.ok: false` with
 the reason — it never reports the color it last tried to send as though it stuck.
+
+## The weather line
+
+Off unless you configure it, in two independent halves. Full setup is in
+[INSTALL.md](INSTALL.md); the short version:
+
+```bash
+python3 onair_server.py \
+  --weather-lat 44.0582 --weather-lon -121.3153 \
+  --weather-station http://192.0.2.10/events
+```
+
+`--weather-lat` and `--weather-lon` fetch the forecast from the US National
+Weather Service. Free, keyless, US only. Use a nearby crossroads rather than your
+own doorstep: the coordinates leave the building in every request and nothing
+needs them to be exact.
+
+`--weather-station` reads your own ESPHome weather station's event stream over
+your LAN. Nothing goes to a cloud service and the reading never leaves the house.
+
+Either half can be used without the other, and the sign distinguishes carefully
+between the two kinds of silence. A source you never configured says nothing. A
+source you DID configure and cannot be read says `station offline` or
+`forecast offline` out loud, because a missing number that looks like a design
+choice is exactly how a dead sensor goes unnoticed for a week.
 
 ## The API
 

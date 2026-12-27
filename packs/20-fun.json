@@ -1,6 +1,6 @@
 [
   {
-    "title": "KAOS IN PROGRESS",
+    "title": "CHAOS IN PROGRESS",
     "sub": "probably fine",
     "rgb": "166 226 46"
   },
@@ -11,7 +11,7 @@
   },
   {
     "title": "GPU BUSY",
-    "sub": "5080 pinned · do not unplug",
+    "sub": "the card is pinned · do not unplug",
     "rgb": "255 122 24"
   },
   {
@@ -33,16 +33,6 @@
     "title": "GENIUS AT WORK",
     "sub": "citation needed",
     "rgb": "255 197 61"
-  },
-  {
-    "title": "THAT BOY AIN'T RIGHT",
-    "sub": "*shakes head slowly*",
-    "rgb": "34 197 94"
-  },
-  {
-    "title": "'ELLO GUV'NA",
-    "sub": "pip pip, cheerio, innit",
-    "rgb": "99 102 241"
   },
   {
     "title": "IT WORKED YESTERDAY",
