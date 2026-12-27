@@ -45,6 +45,7 @@ Optional, both covered later:
 
 - A **color smart bulb** outside the door, which follows the sign's color.
 - A **weather line** along the foot of the sign.
+- A **settings page** at `/settings`.
 
 ---
 
@@ -137,6 +138,37 @@ Screens update themselves when you change the page. You do not need to walk
 around reloading them.
 
 ---
+
+## The settings page
+
+Open `http://<the sign>:8080/settings` from any phone or laptop on your network.
+
+It sets the weather location, your own weather station, how long each message
+holds while cycling, what the sign does when nothing is pinned, and your own
+messages. Everything saves to `config.json` beside the script and reaches the
+running sign immediately. You do not have to restart it and you do not have to
+come back here.
+
+A few things it does on purpose:
+
+- **It refuses rather than half-saving.** A latitude out of range, a colour that
+  is not three numbers, a holiday that is not one of the real windows: the whole
+  request is turned down and the reason is printed next to the button. Nothing
+  on disk changes until every field is good.
+- **It only writes packs named `local-*`.** The packs that came with the sign are
+  shown but not editable, because they are replaced the next time you update and
+  your edit would vanish without warning.
+- **It tells you where each setting came from**, so a setting that is not doing
+  what you expect takes one look rather than a guess. A value you set on the page
+  overrides the same value on the command line.
+- **There is no login.** Anyone who can reach the sign can change it, which was
+  already true of the phone remote. That is the right trade for a sign on your
+  own wall; if it is not right for yours, start the server with `--no-settings`
+  and the page becomes read-only.
+
+Everything below still works exactly as it did. The flags are the defaults and
+`config.json` overrides whatever it names, so an install that never opens the
+page behaves identically.
 
 ## Optional: the weather line
 

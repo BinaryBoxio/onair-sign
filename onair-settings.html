@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sign settings">
+<title>Sign settings</title>
+<style>
+  :root {
+    --ground:   #07080A;
+    --panel:    #12161C;
+    --edge:     rgba(255,255,255,0.10);
+    --ink:      #FFFFFF;
+    --ink-sub:  #8A94A3;
+    --ink-dim:  #6B7482;
+    --ink-faint:#4A515C;
+    --live:     #A6E22E;
+    --warn:     #D4651F;
+    --bad:      #E0414C;
+    --mono:     'DejaVu Sans Mono', 'Liberation Mono', Consolas, monospace;
+    --display:  'DejaVu Sans Condensed', 'Liberation Sans Narrow', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--ground); color: var(--ink);
+    font-family: var(--display);
+    padding: 20px 16px 64px;
+    max-width: 820px; margin: 0 auto;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1 { font-size: 26px; letter-spacing: -0.01em; text-transform: uppercase; }
+  h1 + p { color: var(--ink-dim); font-family: var(--mono); font-size: 13px; margin-top: 6px; }
+  h2 {
+    font-size: 15px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--ink-sub); margin: 0 0 4px;
+  }
+  section {
+    background: var(--panel); border: 1px solid var(--edge);
+    border-radius: 12px; padding: 18px; margin-top: 18px;
+  }
+  .hint { font-family: var(--mono); font-size: 12px; color: var(--ink-faint); line-height: 1.6; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+  .field { flex: 1 1 180px; min-width: 150px; }
+  label {
+    display: block; font-family: var(--mono); font-size: 11px;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim);
+    margin-bottom: 5px;
+  }
+  .src { color: var(--ink-faint); text-transform: none; letter-spacing: 0; }
+  input, select, textarea {
+    width: 100%; background: #0B0E13; color: var(--ink);
+    border: 1px solid var(--edge); border-radius: 8px;
+    padding: 11px 10px; font-family: var(--mono); font-size: 15px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--ink-dim); }
+  button {
+    font-family: var(--mono); font-size: 14px; cursor: pointer;
+    background: #1B222B; color: var(--ink);
+    border: 1px solid var(--edge); border-radius: 8px;
+    padding: 11px 16px; min-height: 44px;
+  }
+  button:active { background: #273039; }
+  button.go { background: #1E3A16; border-color: #3C6B2C; }
+  button.danger { background: #2A1416; border-color: #5A2328; color: #E8A0A5; }
+  button.small { padding: 7px 11px; min-height: 36px; font-size: 13px; }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .note { font-family: var(--mono); font-size: 13px; line-height: 1.5; }
+  .note.ok   { color: var(--live); }
+  .note.bad  { color: var(--bad); }
+  .note.warn { color: var(--warn); }
+  .note ul { margin: 6px 0 0 18px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+  th {
+    text-align: left; font-family: var(--mono); font-size: 10px;
+    letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-faint);
+    padding: 0 6px 6px; font-weight: normal;
+  }
+  td { padding: 4px 6px; vertical-align: middle; }
+  td input, td select { padding: 8px; font-size: 13px; }
+  .swatch {
+    width: 36px; height: 36px; border-radius: 7px; border: 1px solid var(--edge);
+    padding: 0; background: #000; cursor: pointer; min-height: 0;
+  }
+  .msgs { overflow-x: auto; }
+  .msgs table { min-width: 560px; }
+
+  dl { font-family: var(--mono); font-size: 13px; margin-top: 12px; }
+  dl div { display: flex; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  dt { color: var(--ink-faint); flex: 0 0 150px; }
+  dd { color: var(--ink-sub); word-break: break-word; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+  .dot.up { background: var(--live); }
+  .dot.down { background: #5A2020; }
+  a { color: var(--ink-sub); }
+  .ro { color: var(--warn); font-family: var(--mono); font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<h1>Sign settings</h1>
+<p>Everything here saves to <code>config.json</code> and takes effect at once. No restart.</p>
+
+<div id="readonly" class="ro" hidden>
+  This sign was started with <code>--no-settings</code>, so nothing here can be saved.
+</div>
+
+<section>
+  <h2>Weather</h2>
+  <p class="hint">
+    Both halves are optional and independent. Leave them empty and the sign says
+    nothing about the weather at all, rather than claiming a source is down.
+  </p>
+  <div class="row">
+    <div class="field">
+      <label>Latitude <span class="src" id="src-lat"></span></label>
+      <input id="lat" inputmode="decimal" placeholder="44.0582">
+    </div>
+    <div class="field">
+      <label>Longitude <span class="src" id="src-lon"></span></label>
+      <input id="lon" inputmode="decimal" placeholder="-121.3153">
+    </div>
+  </div>
+  <p class="hint" style="margin-top:8px">
+    Used only to ask the US National Weather Service which forecast grid covers
+    you. Free, no account, US only. Use a nearby crossroads rather than your own
+    doorstep: this leaves the building in every request and nothing needs it to
+    be exact.
+  </p>
+  <div class="row">
+    <div class="field" style="flex-basis:100%">
+      <label>Your own weather station <span class="src" id="src-station"></span></label>
+      <input id="station" inputmode="url" placeholder="http://192.0.2.10/events">
+    </div>
+  </div>
+  <p class="hint" style="margin-top:8px">
+    An ESPHome device publishing its sensors as an event stream on your network.
+    Read over the LAN only; nothing goes to a cloud service.
+  </p>
+  <div class="actions">
+    <button class="go" id="save-weather">Save weather</button>
+    <button id="test-weather">Test what it reads</button>
+    <span class="note" id="weather-note"></span>
+  </div>
+</section>
+
+<section>
+  <h2>Rotation</h2>
+  <div class="row">
+    <div class="field">
+      <label>Seconds per message <span class="src" id="src-dwell"></span></label>
+      <input id="dwell" inputmode="numeric" placeholder="8">
+    </div>
+    <div class="field">
+      <label>When nothing is pinned <span class="src" id="src-mode"></span></label>
+      <select id="mode">
+        <option value="daily">Status of the day, one new one each morning</option>
+        <option value="cycle">Cycle through every message</option>
+      </select>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:10px">
+    Seconds per message only matters while cycling. A status you pick by hand,
+    from the sign or the phone remote, holds until midnight whatever this says.
+  </p>
+  <div class="actions">
+    <button class="go" id="save-rotation">Save rotation</button>
+    <span class="note" id="rotation-note"></span>
+  </div>
+</section>
+
+<section>
+  <h2>Your messages</h2>
+  <p class="hint">
+    The packs that came with the sign are replaced whenever you update it, so
+    your own go in a pack of their own. Those are never committed and never
+    overwritten.
+  </p>
+  <div class="row">
+    <div class="field">
+      <label>Pack</label>
+      <select id="pack"></select>
+    </div>
+    <div class="field" style="flex:0 0 auto; align-self:flex-end">
+      <button id="new-pack">New pack</button>
+    </div>
+  </div>
+
+  <div class="msgs">
+    <table>
+      <thead><tr>
+        <th style="width:38px"></th>
+        <th>Big words</th>
+        <th>Second line</th>
+        <th style="width:120px">Holiday</th>
+        <th style="width:44px"></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="actions">
+    <button id="add-row">Add a message</button>
+    <button class="go" id="save-pack">Save messages</button>
+    <span class="note" id="pack-note"></span>
+  </div>
+</section>
+
+<section>
+  <h2>The sign right now</h2>
+  <dl id="status"></dl>
+  <p class="hint" style="margin-top:12px">
+    A screen that is really showing the sign asks for it every couple of
+    seconds. That list is the only honest measure of whether a screen works: a
+    screen stuck on a browser error page stops appearing there.
+  </p>
+  <div class="actions">
+    <button class="small" id="refresh">Refresh</button>
+    <a class="note" href="/" style="margin-left:4px">open the sign</a>
+    <a class="note" href="/control">phone remote</a>
+  </div>
+</section>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var LIMITS = {}, SEASONS = [], WRITABLE = true, PACK = null;
+
+  function note(el, text, cls, list) {
+    el.textContent = "";
+    el.className = "note" + (cls ? " " + cls : "");
+    el.appendChild(document.createTextNode(text || ""));
+    if (list && list.length) {
+      var ul = document.createElement("ul");
+      list.forEach(function (p) {
+        var li = document.createElement("li");
+        li.textContent = p;               // textContent: never parse as HTML
+        ul.appendChild(li);
+      });
+      el.appendChild(ul);
+    }
+  }
+
+  function post(path, body) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+    });
+  }
+
+  function srcLabel(where) { return where && where !== "default" ? "(" + where + ")" : ""; }
+
+  // ---- settings -----------------------------------------------------------
+  function loadConfig() {
+    return fetch("/config", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        LIMITS = d.limits || {};
+        SEASONS = d.seasons || [];
+        WRITABLE = !(d.from && d.from.writable === false);
+        $("readonly").hidden = WRITABLE;
+        if (!WRITABLE) {
+          Array.prototype.forEach.call(document.querySelectorAll("button.go"),
+            function (b) { b.disabled = true; });
+        }
+        var s = d.settings || {}, w = s.weather || {}, f = (d.from || {});
+        $("lat").value = w.lat === null || w.lat === undefined ? "" : w.lat;
+        $("lon").value = w.lon === null || w.lon === undefined ? "" : w.lon;
+        $("station").value = w.station || "";
+        $("dwell").value = Math.round((s.dwell_ms || 8000) / 1000);
+        $("mode").value = s.default_mode || "daily";
+        $("src-lat").textContent = srcLabel((f.weather || {}).lat);
+        $("src-lon").textContent = srcLabel((f.weather || {}).lon);
+        $("src-station").textContent = srcLabel((f.weather || {}).station);
+        $("src-dwell").textContent = srcLabel(f.dwell_ms);
+        $("src-mode").textContent = srcLabel(f.default_mode);
+        if (f.config_error) {
+          note($("weather-note"), "config.json has a problem: " + f.config_error, "warn");
+        }
+      });
+  }
+
+  function saveSettings(body, el, label) {
+    note(el, "saving...", "");
+    post("/config", body).then(function (res) {
+      if (res.ok && res.data.ok) {
+        note(el, label + " saved. The sign has it already.", "ok");
+        loadConfig(); loadStatus();
+      } else {
+        note(el, res.data.error || "refused", "bad", res.data.problems);
+      }
+    }).catch(function () { note(el, "could not reach the sign", "bad"); });
+  }
+
+  $("save-weather").addEventListener("click", function () {
+    saveSettings({ weather: {
+      lat: $("lat").value.trim(),
+      lon: $("lon").value.trim(),
+      station: $("station").value.trim()
+    } }, $("weather-note"), "Weather");
+  });
+
+  $("save-rotation").addEventListener("click", function () {
+    var secs = parseFloat($("dwell").value);
+    if (!(secs > 0)) { note($("rotation-note"), "seconds must be a number", "bad"); return; }
+    saveSettings({ dwell_ms: Math.round(secs * 1000), default_mode: $("mode").value },
+                 $("rotation-note"), "Rotation");
+  });
+
+  // Reports what the sign ACTUALLY read, not whether the save returned 200.
+  $("test-weather").addEventListener("click", function () {
+    note($("weather-note"), "asking the sign what it can read...", "");
+    fetch("/state", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        var w = d.weather || {};
+        if (!w.configured) { note($("weather-note"), "nothing configured, so the sign says nothing", "warn"); return; }
+        var bits = [];
+        var st = w.station || {}, fc = w.forecast || {};
+        bits.push("station: " + (st.ok ? Math.round(st.temp_f) + "\u00b0F" : (st.error || "not read")));
+        bits.push("forecast: " + (fc.ok ? (fc.now_text || "ok") : (fc.error || "not read")));
+        bits.push("on the sign: " + (w.line ? "\u201c" + w.line + "\u201d" : "nothing"));
+        note($("weather-note"), "", w.line ? "ok" : "warn", bits);
+      }).catch(function () { note($("weather-note"), "could not reach the sign", "bad"); });
+  });
+
+  // ---- messages -----------------------------------------------------------
+  function rgbToHex(rgb) {
+    var p = String(rgb || "255 43 54").trim().split(/\s+/).map(Number);
+    if (p.length !== 3 || p.some(isNaN)) p = [255, 43, 54];
+    return "#" + p.map(function (n) {
+      return ("0" + Math.max(0, Math.min(255, n)).toString(16)).slice(-2);
+    }).join("");
+  }
+  function hexToRgb(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+    if (!m) return "255 43 54";
+    return [1, 2, 3].map(function (i) { return parseInt(m[i], 16); }).join(" ");
+  }
+
+  function addRow(m) {
+    m = m || { title: "", sub: "", rgb: "255 43 54", season: null };
+    var tr = document.createElement("tr");
+
+    var tdC = document.createElement("td");
+    var col = document.createElement("input");
+    col.type = "color"; col.className = "swatch"; col.value = rgbToHex(m.rgb);
+    tdC.appendChild(col); tr.appendChild(tdC);
+
+    var tdT = document.createElement("td");
+    var t = document.createElement("input");
+    t.value = m.title || ""; t.maxLength = LIMITS.max_title || 40;
+    t.placeholder = "ON AIR";
+    tdT.appendChild(t); tr.appendChild(tdT);
+
+    var tdS = document.createElement("td");
+    var sub = document.createElement("input");
+    sub.value = m.sub || ""; sub.maxLength = LIMITS.max_sub || 70;
+    sub.placeholder = "do not knock";
+    tdS.appendChild(sub); tr.appendChild(tdS);
+
+    var tdSe = document.createElement("td");
+    var sel = document.createElement("select");
+    var none = document.createElement("option");
+    none.value = ""; none.textContent = "all year";
+    sel.appendChild(none);
+    SEASONS.forEach(function (s) {
+      var o = document.createElement("option");
+      o.value = s; o.textContent = s;
+      sel.appendChild(o);
+    });
+    sel.value = m.season || "";
+    tdSe.appendChild(sel); tr.appendChild(tdSe);
+
+    var tdX = document.createElement("td");
+    var x = document.createElement("button");
+    x.className = "small danger"; x.textContent = "\u00d7";
+    x.title = "remove this message";
+    x.addEventListener("click", function () { tr.remove(); });
+    tdX.appendChild(x); tr.appendChild(tdX);
+
+    tr._read = function () {
+      var o = { title: t.value.trim(), sub: sub.value.trim(), rgb: hexToRgb(col.value) };
+      if (sel.value) o.season = sel.value;
+      return o;
+    };
+    $("rows").appendChild(tr);
+  }
+
+  function loadPacks() {
+    return fetch("/packs", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        var sel = $("pack");
+        sel.textContent = "";
+        var editable = (d.packs || []).filter(function (p) { return p.editable; });
+        if (!editable.length) editable = [{ name: "local-mine", count: 0 }];
+        editable.forEach(function (p) {
+          var o = document.createElement("option");
+          o.value = p.name;
+          o.textContent = p.name + " (" + p.count + ")";
+          sel.appendChild(o);
+        });
+        (d.packs || []).filter(function (p) { return !p.editable; }).forEach(function (p) {
+          var o = document.createElement("option");
+          o.value = ""; o.disabled = true;
+          o.textContent = p.name + " (" + p.count + ") \u2014 came with the sign";
+          sel.appendChild(o);
+        });
+        PACK = PACK && editable.some(function (p) { return p.name === PACK; })
+             ? PACK : editable[0].name;
+        sel.value = PACK;
+        return loadPack(PACK);
+      });
+  }
+
+  function loadPack(name) {
+    PACK = name;
+    $("rows").textContent = "";
+    return fetch("/packs/" + encodeURIComponent(name), { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) { note($("pack-note"), d.error, "bad"); return; }
+        (d.messages || []).forEach(addRow);
+        if (!(d.messages || []).length) {
+          note($("pack-note"), "empty pack. Add a message and save.", "");
+        } else { note($("pack-note"), "", ""); }
+      });
+  }
+
+  $("pack").addEventListener("change", function () {
+    if (this.value) loadPack(this.value);
+  });
+  $("add-row").addEventListener("click", function () { addRow(); });
+
+  $("new-pack").addEventListener("click", function () {
+    var name = prompt("Name for the new pack (lowercase letters, digits, dashes):", "mine");
+    if (!name) return;
+    name = "local-" + String(name).toLowerCase().replace(/[^a-z0-9-]/g, "-")
+                                  .replace(/^-+|-+$/g, "");
+    if (name === "local-") { note($("pack-note"), "that name has no usable characters", "bad"); return; }
+    PACK = name;
+    $("rows").textContent = "";
+    addRow();
+    note($("pack-note"), "new pack " + name + ". It is created when you save.", "");
+    var sel = $("pack"), o = document.createElement("option");
+    o.value = name; o.textContent = name + " (0)";
+    sel.insertBefore(o, sel.firstChild); sel.value = name;
+  });
+
+  $("save-pack").addEventListener("click", function () {
+    var msgs = Array.prototype.map.call($("rows").children, function (tr) { return tr._read(); });
+    note($("pack-note"), "saving...", "");
+    post("/packs/" + encodeURIComponent(PACK), { messages: msgs }).then(function (res) {
+      if (res.ok && res.data.ok) {
+        note($("pack-note"),
+             res.data.count + " saved to " + res.data.name + ". The sign has "
+             + res.data.total_messages + " messages now.", "ok");
+        loadPacks(); loadStatus();
+      } else {
+        note($("pack-note"), res.data.error || "refused", "bad", res.data.problems);
+      }
+    }).catch(function () { note($("pack-note"), "could not reach the sign", "bad"); });
+  });
+
+  // ---- status -------------------------------------------------------------
+  function row(dl, k, v, dotUp) {
+    var d = document.createElement("div");
+    var dt = document.createElement("dt"); dt.textContent = k;
+    var dd = document.createElement("dd");
+    if (dotUp !== undefined) {
+      var s = document.createElement("span");
+      s.className = "dot " + (dotUp ? "up" : "down");
+      dd.appendChild(s);
+    }
+    dd.appendChild(document.createTextNode(v));
+    d.appendChild(dt); d.appendChild(dd); dl.appendChild(d);
+  }
+
+  function loadStatus() {
+    return fetch("/state", { cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        var dl = $("status");
+        dl.textContent = "";
+        var m = (d.messages || [])[d.showing] || {};
+        row(dl, "showing", (m.title || "?") + (m.sub ? " \u00b7 " + m.sub : ""));
+        row(dl, "mode", d.mode + (d.pin_expires ? " until " + d.pin_expires : "")
+                        + (d.season ? "  [" + d.season + "]" : ""));
+        row(dl, "messages", (d.messages || []).length + " from " + (d.packs || []).length + " packs");
+        if ((d.packs_bad || []).length) {
+          row(dl, "packs with errors", d.packs_bad.join("; "), false);
+        }
+        var w = d.weather || {};
+        row(dl, "weather", w.line ? w.line : (w.configured ? "configured, nothing readable" : "not configured"),
+            w.configured ? !!w.line : undefined);
+        var cl = d.clients || [];
+        cl.forEach(function (c, i) {
+          row(dl, i === 0 ? "screens fetching" : "", c.ip + "  " + c.seconds_ago + "s ago",
+              c.seconds_ago < 15);
+        });
+        if (!cl.length) row(dl, "screens fetching", "none", false);
+      }).catch(function () {
+        $("status").textContent = "";
+        row($("status"), "sign", "unreachable", false);
+      });
+  }
+
+  $("refresh").addEventListener("click", loadStatus);
+
+  loadConfig().then(loadPacks).then(loadStatus);
+  setInterval(loadStatus, 10000);
+})();
+</script>
+</body>
+</html>

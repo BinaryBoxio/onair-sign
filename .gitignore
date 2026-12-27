@@ -13,3 +13,10 @@ __pycache__/
 /run-kiosk.sh
 *.log
 *.bak-*
+
+# Written by the settings page at /settings. Yours: a location, a station on
+# your LAN, your rotation. Never committed, for the same reason local-*.json
+# is not.
+config.json
+config.json.tmp
+packs/*.json.tmp

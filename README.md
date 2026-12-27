@@ -13,6 +13,11 @@ sign nobody obeys.
 
 ## What it does
 
+- **A settings page in the browser.** Open `/settings` on any phone or laptop
+  on your network and set the weather location, your own weather station, how
+  long each message holds, and your own messages. It saves to `config.json` and
+  the sign picks it up at once, with no restart and no ssh. Start it with
+  `--no-settings` if you would rather it stayed read-only.
 - **Two ways to drive it, and you can mix them freely.** Set the status yourself
   when it matters, or leave it alone and let it pick a new one every day. You do
   not have to choose once: setting one by hand is always a tap away, and the

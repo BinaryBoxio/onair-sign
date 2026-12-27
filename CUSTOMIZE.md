@@ -122,6 +122,17 @@ bulb that was switched off at the wall comes back white, and the watcher notices
 and re-colors it. If it cannot be reached, `/state` reports `bulb.ok: false` with
 the reason — it never reports the color it last tried to send as though it stuck.
 
+## The settings page
+
+`http://<the sign>:8080/settings` does most of this file from a browser: the
+weather, the rotation, and your own messages. It writes `config.json` and
+`packs/local-*.json`, which are the same two files described here, so the page
+and a text editor are interchangeable and neither hides anything from the other.
+
+Everything below is what the page is writing, and what to do when you want
+something the page does not cover: a holiday window of your own, the bulb, or a
+message with a `bulb_rgb` trick.
+
 ## The weather line
 
 Off unless you configure it, in two independent halves. Full setup is in

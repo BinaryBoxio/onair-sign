@@ -378,6 +378,11 @@
                            : "cycling");
           paintWeather(d.weather);
           checkBuild(d.page_build);
+          // The server owns the dwell so every screen turns together and the
+          // settings page can change it without anyone touching a URL. An
+          // explicit ?dwell= still wins, because that is someone deliberately
+          // overriding this one screen.
+          if (d.dwell && d.dwell !== DWELL && !Q.has("dwell")) { DWELL = d.dwell; }
           if (d.messages && d.messages.length &&
               JSON.stringify(d.messages) !== JSON.stringify(lib)) {
             lib = d.messages;

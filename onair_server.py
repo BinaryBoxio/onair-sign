@@ -226,6 +226,346 @@ _weather = {"enabled": False}     # outside conditions, reported in /state
 # screen and a dead network identically.
 _clients = {}                     # ip -> {"last": epoch, "path": str, "agent": str}
 
+# Set from --no-settings in main(); the page refuses writes when this is False.
+SETTINGS_WRITABLE = True
+
+
+# ---------------------------------------------------------------------------
+# SETTINGS — the command line gives the defaults, config.json overrides them
+# ---------------------------------------------------------------------------
+# A sign is a thing on someone else's wall, and until now the only way to point
+# it at a weather forecast was to edit a systemd unit over ssh. That is a wall
+# between this project and anyone who is not already comfortable with Linux.
+#
+# WHY A FILE RATHER THAN REWRITING THE FLAGS. The flags still work and still
+# mean what they meant, so nobody's existing install changes behaviour when
+# they pull this. config.json only OVERRIDES the keys it actually contains, and
+# /state reports which source each setting came from, so a setting that is not
+# doing what you expect can be traced in one read instead of guessed at.
+#
+# NOTHING IS WRITTEN UNTIL IT HAS BEEN VALIDATED. validate_settings returns the
+# errors and the server refuses the whole request on the first one, because a
+# half-applied config on a wall sign is worse than a rejected one: the sign
+# keeps working and you get told why.
+CONFIG_PATH = os.path.join(HERE_DIR, "config.json")
+
+_cfg_lock = threading.Lock()
+_cfg_file: dict = {}        # what config.json holds
+_cfg_flags: dict = {}       # what the command line gave
+_cfg_error: str | None = None
+
+SETTINGS_DEFAULTS = {
+    "weather": {"lat": None, "lon": None, "station": None},
+    "dwell_ms": 8000,
+    "default_mode": "daily",
+}
+
+DWELL_MIN, DWELL_MAX = 2000, 120000
+MAX_MESSAGES = 300
+MAX_TITLE, MAX_SUB = 40, 70
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def current_settings() -> dict:
+    """Defaults, then the command line, then config.json. Last wins."""
+    with _cfg_lock:
+        s = _deep_merge(SETTINGS_DEFAULTS, _cfg_flags)
+        return _deep_merge(s, _cfg_file)
+
+
+def settings_sources() -> dict:
+    """Where each setting actually came from, so nobody has to guess."""
+    with _cfg_lock:
+        file_w = (_cfg_file.get("weather") or {})
+        flag_w = (_cfg_flags.get("weather") or {})
+
+        def who(key, f, g):
+            if key in f:
+                return "settings page"
+            if key in g and g[key] is not None:
+                return "command line"
+            return "default"
+
+        return {
+            "weather": {k: who(k, file_w, flag_w) for k in ("lat", "lon", "station")},
+            "dwell_ms": who("dwell_ms", _cfg_file, _cfg_flags),
+            "default_mode": who("default_mode", _cfg_file, _cfg_flags),
+            "config_path": CONFIG_PATH,
+            "config_exists": os.path.exists(CONFIG_PATH),
+            "config_error": _cfg_error,
+            "writable": SETTINGS_WRITABLE,
+        }
+
+
+def _as_float(v, lo, hi, name, errs):
+    if v is None or v == "":
+        return None
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        errs.append(f"{name} must be a number, got {v!r}")
+        return None
+    if not lo <= f <= hi:
+        errs.append(f"{name} must be between {lo} and {hi}, got {f}")
+        return None
+    return f
+
+
+def validate_settings(obj) -> tuple[dict, list]:
+    """Return (clean, errors). Nothing is written while errors is non-empty."""
+    errs: list = []
+    if not isinstance(obj, dict):
+        return {}, ["settings must be a JSON object"]
+
+    clean: dict = {}
+    unknown = set(obj) - {"weather", "dwell_ms", "default_mode"}
+    if unknown:
+        errs.append("unknown setting(s): " + ", ".join(sorted(unknown)))
+
+    if "weather" in obj:
+        w = obj["weather"]
+        if not isinstance(w, dict):
+            errs.append("weather must be an object")
+        else:
+            bad = set(w) - {"lat", "lon", "station"}
+            if bad:
+                errs.append("unknown weather key(s): " + ", ".join(sorted(bad)))
+            cw = {}
+            if "lat" in w:
+                cw["lat"] = _as_float(w["lat"], -90, 90, "weather.lat", errs)
+            if "lon" in w:
+                cw["lon"] = _as_float(w["lon"], -180, 180, "weather.lon", errs)
+            if "station" in w:
+                st = w["station"]
+                if st in (None, ""):
+                    cw["station"] = None
+                elif not isinstance(st, str):
+                    errs.append("weather.station must be a URL or empty")
+                elif not st.startswith(("http://", "https://")):
+                    # The server fetches this URL itself, so the scheme is not
+                    # cosmetic: file:// would read the disk and hand it back.
+                    errs.append("weather.station must start with http:// or https://")
+                elif len(st) > 300:
+                    errs.append("weather.station is too long")
+                else:
+                    cw["station"] = st
+            # A location is half a thing. One without the other reads as
+            # "forecast offline" forever and looks like a bug.
+            lat = cw.get("lat", (_cfg_file.get("weather") or {}).get("lat"))
+            lon = cw.get("lon", (_cfg_file.get("weather") or {}).get("lon"))
+            if ("lat" in cw or "lon" in cw) and (lat is None) != (lon is None):
+                errs.append("weather.lat and weather.lon must be set together, "
+                            "or both left empty")
+            clean["weather"] = cw
+
+    if "dwell_ms" in obj:
+        try:
+            d = int(obj["dwell_ms"])
+        except (TypeError, ValueError):
+            errs.append("dwell_ms must be a whole number of milliseconds")
+        else:
+            if not DWELL_MIN <= d <= DWELL_MAX:
+                errs.append(f"dwell_ms must be between {DWELL_MIN} and {DWELL_MAX}")
+            else:
+                clean["dwell_ms"] = d
+
+    if "default_mode" in obj:
+        m = obj["default_mode"]
+        if m not in ("cycle", "daily"):
+            errs.append("default_mode must be 'cycle' or 'daily'")
+        else:
+            clean["default_mode"] = m
+
+    return clean, errs
+
+
+def load_config():
+    """Read config.json if it is there. A broken file is reported, never guessed."""
+    global _cfg_file, _cfg_error
+    if not os.path.exists(CONFIG_PATH):
+        with _cfg_lock:
+            _cfg_file, _cfg_error = {}, None
+        return
+    try:
+        with open(CONFIG_PATH, encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, ValueError) as exc:
+        # Fail loudly and keep running on the flags. A sign that refuses to
+        # boot because one setting is malformed is a dark sign.
+        with _cfg_lock:
+            _cfg_file, _cfg_error = {}, f"{CONFIG_PATH}: {exc}"
+        print(f"config  UNREADABLE, running on the command line: {_cfg_error}",
+              flush=True)
+        return
+    clean, errs = validate_settings(raw)
+    with _cfg_lock:
+        _cfg_file = clean
+        _cfg_error = "; ".join(errs) if errs else None
+    if errs:
+        print(f"config  {len(errs)} bad setting(s) ignored: {_cfg_error}", flush=True)
+
+
+def save_config(clean: dict) -> None:
+    """Write atomically: a sign must never read a half-written config."""
+    global _cfg_file
+    with _cfg_lock:
+        merged = _deep_merge(_cfg_file, clean)
+    tmp = CONFIG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(merged, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, CONFIG_PATH)
+    with _cfg_lock:
+        _cfg_file = merged
+
+
+# ---------------------------------------------------------------------------
+# YOUR OWN MESSAGES — the settings page writes packs/local-*.json, nothing else
+# ---------------------------------------------------------------------------
+# The shipped packs and the holiday files come from git and are replaced the
+# next time you pull, so anything written there would be silently lost. A pack
+# named local-* is already yours and already gitignored, so that is the only
+# place this writes. The shipped packs stay readable in the page and are
+# plainly marked as not editable, rather than being hidden and leaving you
+# wondering where the other hundred messages came from.
+LOCAL_PACK_RE = __import__("re").compile(r"^local-[a-z0-9][a-z0-9-]{0,30}$")
+RGB_RE = __import__("re").compile(r"^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$")
+
+
+def _packs_dir():
+    return os.path.join(HERE_DIR, "packs")
+
+
+def local_pack_path(stem: str) -> str | None:
+    """Resolve a pack name to a path, or None if it is not one of ours.
+
+    The name is matched against a whitelist pattern rather than being cleaned,
+    because cleaning is where traversal bugs live. '../../etc/passwd' does not
+    match, and neither does 'local-x/../../y'.
+    """
+    if not isinstance(stem, str) or not LOCAL_PACK_RE.match(stem):
+        return None
+    path = os.path.join(_packs_dir(), stem + ".json")
+    # Belt and braces: the resolved path must still sit inside packs/.
+    if os.path.dirname(os.path.abspath(path)) != os.path.abspath(_packs_dir()):
+        return None
+    return path
+
+
+def validate_pack(items) -> tuple[list, list]:
+    """Return (clean, errors). A pack is refused whole, never half-written."""
+    errs: list = []
+    if not isinstance(items, list):
+        return [], ["a pack must be a list of messages"]
+    if len(items) > MAX_MESSAGES:
+        return [], [f"at most {MAX_MESSAGES} messages in one pack, got {len(items)}"]
+    clean = []
+    for i, m in enumerate(items):
+        at = f"message {i + 1}"
+        if not isinstance(m, dict):
+            errs.append(f"{at} is not an object")
+            continue
+        bad = set(m) - {"title", "sub", "rgb", "season", "bulb", "bulb_rgb"}
+        if bad:
+            errs.append(f"{at}: unknown field(s) " + ", ".join(sorted(bad)))
+        title = (m.get("title") or "").strip()
+        if not title:
+            errs.append(f"{at} needs a title")
+        elif len(title) > MAX_TITLE:
+            errs.append(f"{at}: title is {len(title)} characters, limit {MAX_TITLE}")
+        sub = (m.get("sub") or "").strip()
+        if len(sub) > MAX_SUB:
+            errs.append(f"{at}: second line is {len(sub)} characters, limit {MAX_SUB}")
+        rgb = str(m.get("rgb") or "").strip()
+        mt = RGB_RE.match(rgb)
+        if not mt:
+            errs.append(f"{at}: colour must be three numbers like '255 43 54', got {rgb!r}")
+        elif any(int(g) > 255 for g in mt.groups()):
+            errs.append(f"{at}: each colour number must be 0 to 255")
+        season = m.get("season")
+        if season is not None:
+            if season not in SEASONS:
+                # A season that is not a window can NEVER be shown, so the sign
+                # would silently swallow the message. Refuse instead.
+                errs.append(f"{at}: season {season!r} is not one of "
+                            + ", ".join(sorted(SEASONS)))
+        if errs:
+            continue
+        one = {"title": title, "sub": sub, "rgb": " ".join(mt.groups())}
+        if season:
+            one["season"] = season
+        for k in ("bulb", "bulb_rgb"):
+            if m.get(k):
+                one[k] = str(m[k])[:40]
+        clean.append(one)
+    return clean, errs
+
+
+def save_pack(stem: str, clean: list) -> None:
+    path = local_pack_path(stem)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(clean, fh, indent=2, ensure_ascii=False)
+        fh.write("\n")
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def apply_settings():
+    """Push the current settings into the running sign.
+
+    Called at boot and after every accepted write, so the page does not need a
+    restart for anything it can change. Anything it CANNOT change live says so
+    on the page rather than quietly doing nothing, which is the failure this
+    whole file is written against.
+    """
+    s = current_settings()
+    with _lock:
+        _state["dwell"] = int(s["dwell_ms"])
+        # A pin you set by hand is a deliberate act and outranks a default.
+        if _state["mode"] != "pinned":
+            _state["mode"] = s["default_mode"]
+
+
+def reload_messages():
+    """Re-read every pack after a write, and keep the sign pointing at a real one."""
+    global MESSAGES, PACKS_LOADED, PACKS_BAD
+    MESSAGES, PACKS_LOADED, PACKS_BAD = load_messages()
+    with _lock:
+        if _state["index"] >= len(MESSAGES):
+            # The message that was pinned may have just been deleted. Falling
+            # back to the first one beats serving an index that does not exist.
+            _state["index"] = 0
+
+
+def list_packs() -> list:
+    import glob
+    out = []
+    for path in sorted(glob.glob(os.path.join(_packs_dir(), "*.json"))):
+        stem = os.path.splitext(os.path.basename(path))[0]
+        try:
+            with open(path, encoding="utf-8") as fh:
+                n = len(json.load(fh))
+            err = None
+        except Exception as exc:
+            n, err = 0, str(exc)
+        out.append({"name": stem, "count": n, "error": err,
+                    "editable": bool(LOCAL_PACK_RE.match(stem))})
+    return out
+
+
 
 def _current_index_locked():
     """What every screen should be showing right now. Caller holds _lock.
@@ -504,8 +844,7 @@ def bulb_watch(dev_id, key, ip, version, recheck=30.0):
             time.sleep(min(30, 2 * fails))
 
 
-def weather_watch(station_url=None, lat=None, lon=None,
-                  station_every=60.0, forecast_every=900.0):
+def weather_watch(station_every=60.0, forecast_every=900.0):
     """Keep the outside conditions fresh without ever blocking the sign.
 
     Two clocks, because the two sources deserve different ones: the station is
@@ -529,9 +868,24 @@ def weather_watch(station_url=None, lat=None, lon=None,
 
     station, forecast = {"ok": False, "error": "not read yet"}, {"ok": False, "error": "not read yet"}
     station_at = forecast_at = 0.0
+    last_where = object()
 
     while True:
         now = time.time()
+        # Read the settings every pass rather than closing over them, so the
+        # settings page can move the sign to a new location or point it at a
+        # station without a restart.
+        w = current_settings()["weather"]
+        station_url, lat, lon = w.get("station"), w.get("lat"), w.get("lon")
+        where = (lat, lon)
+        if where != last_where:
+            # weather.py caches the NWS grid URL for the point it was last
+            # asked about. A new point with the old grid would answer with
+            # confident numbers for the wrong place, which is the one failure
+            # worse than no forecast at all.
+            wx._grid_url = None
+            forecast_at = 0.0
+            last_where = where
         try:
             if now - station_at >= station_every:
                 station = wx.read_station(station_url)
@@ -546,6 +900,7 @@ def weather_watch(station_url=None, lat=None, lon=None,
 
             _weather = {
                 "enabled": True,
+                "configured": bool(station_url or (lat is not None and lon is not None)),
                 "line": wx.summarize(shown, forecast),
                 "alert": forecast.get("alert"),
                 "stale": shown["stale"],
@@ -624,6 +979,8 @@ class Handler(BaseHTTPRequestHandler):
                 key=lambda c: c["seconds_ago"])
             s["packs"] = PACKS_LOADED
             s["packs_bad"] = PACKS_BAD
+            s["settings"] = current_settings()
+            s["settings_from"] = settings_sources()
             s["pin_expires"] = (
                 datetime.datetime.fromtimestamp(s["pin_until"]).strftime("%Y-%m-%d %H:%M")
                 if s.get("pin_until") else None)
@@ -647,21 +1004,144 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, CONTROL_PAGE.encode("utf-8"), "text/html; charset=utf-8")
             return
 
+        if path == "/settings":
+            page = os.path.join(HERE, "onair-settings.html")
+            if not os.path.exists(page):
+                self._send(500, b"onair-settings.html not found next to this script",
+                           "text/plain")
+                return
+            with open(page, "rb") as fh:
+                self._send(200, fh.read(), "text/html; charset=utf-8")
+            return
+
+        if path == "/config":
+            self._json({"settings": current_settings(),
+                        "from": settings_sources(),
+                        "limits": {"dwell_min": DWELL_MIN, "dwell_max": DWELL_MAX,
+                                   "max_messages": MAX_MESSAGES,
+                                   "max_title": MAX_TITLE, "max_sub": MAX_SUB},
+                        "seasons": sorted(SEASONS)})
+            return
+
+        if path == "/packs":
+            self._json({"packs": list_packs(), "editable_pattern": "local-<name>",
+                        "writable": SETTINGS_WRITABLE})
+            return
+
+        if path.startswith("/packs/"):
+            stem = path[len("/packs/"):]
+            full = local_pack_path(stem)
+            if full is None:
+                self._json({"error": "only packs named local-<name> can be read here"}, 400)
+                return
+            if not os.path.exists(full):
+                self._json({"name": stem, "messages": []})
+                return
+            try:
+                with open(full, encoding="utf-8") as fh:
+                    self._json({"name": stem, "messages": json.load(fh)})
+            except Exception as exc:
+                self._json({"error": f"{stem}.json will not parse: {exc}"}, 500)
+            return
+
         if path == "/state":
             self._json(self._snapshot())
             return
 
         self._send(404, b"not found", "text/plain")
 
-    def do_POST(self):
-        if self.path.split("?", 1)[0].rstrip("/") != "/set":
-            self._send(404, b"not found", "text/plain")
-            return
+    def _read_body(self, limit=1_000_000):
+        """Read and parse the body, or answer the error and return None.
+
+        The cap exists because this listens on a home network with no login:
+        a stray or hostile POST should not be able to make the sign allocate
+        until it dies.
+        """
         try:
             n = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(n) or b"{}")
+        except ValueError:
+            self._json({"error": "bad Content-Length"}, 400)
+            return None
+        if n > limit:
+            # Drain before answering. Replying to an unread body makes the
+            # client see a connection reset instead of the refusal, so the
+            # page would say "could not reach the sign" for a request the
+            # sign deliberately turned down. Past a sane bound, stop reading
+            # and let the connection drop: that is the case the cap is for.
+            left = min(n, limit * 8)
+            while left > 0:
+                chunk = self.rfile.read(min(65536, left))
+                if not chunk:
+                    break
+                left -= len(chunk)
+            self.close_connection = True
+            self._json({"error": f"body too large ({n} bytes, limit {limit})"}, 413)
+            return None
+        try:
+            return json.loads(self.rfile.read(n) or b"{}")
         except Exception:
             self._json({"error": "bad json"}, 400)
+            return None
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0].rstrip("/") or "/"
+
+        if path == "/config":
+            if not SETTINGS_WRITABLE:
+                self._json({"error": "settings are read-only (--no-settings)"}, 403)
+                return
+            body = self._read_body()
+            if body is None:
+                return
+            clean, errs = validate_settings(body)
+            if errs:
+                # Refuse the whole thing. Nothing is written, so the sign is
+                # exactly as it was and the page can say why.
+                self._json({"error": "settings refused", "problems": errs}, 400)
+                return
+            try:
+                save_config(clean)
+            except OSError as exc:
+                self._json({"error": f"could not write {CONFIG_PATH}: {exc}"}, 500)
+                return
+            apply_settings()
+            self._json({"ok": True, "settings": current_settings(),
+                        "from": settings_sources()})
+            return
+
+        if path.startswith("/packs/"):
+            if not SETTINGS_WRITABLE:
+                self._json({"error": "settings are read-only (--no-settings)"}, 403)
+                return
+            stem = path[len("/packs/"):]
+            if local_pack_path(stem) is None:
+                self._json({"error": "a pack you can edit must be named "
+                                     "local-<name>, lowercase letters, digits "
+                                     "and dashes"}, 400)
+                return
+            body = self._read_body()
+            if body is None:
+                return
+            clean, errs = validate_pack(body.get("messages"))
+            if errs:
+                self._json({"error": "pack refused", "problems": errs}, 400)
+                return
+            try:
+                save_pack(stem, clean)
+            except OSError as exc:
+                self._json({"error": f"could not write {stem}.json: {exc}"}, 500)
+                return
+            reload_messages()
+            self._json({"ok": True, "name": stem, "count": len(clean),
+                        "packs": list_packs(), "packs_bad": PACKS_BAD,
+                        "total_messages": len(MESSAGES)})
+            return
+
+        if path != "/set":
+            self._send(404, b"not found", "text/plain")
+            return
+        body = self._read_body()
+        if body is None:
             return
 
         mode = body.get("mode")
@@ -718,7 +1198,35 @@ def main():
                     help="do not read the weather station or the forecast")
     ap.add_argument("--bulb-devices", default=os.path.join(HERE, "secrets", "tuya-devices.json"),
                     help="0600 JSON of name/id/key pulled from the Tuya cloud")
+    ap.add_argument("--dwell", type=int, default=None, metavar="MS",
+                    help=f"milliseconds per message while cycling "
+                         f"({DWELL_MIN}-{DWELL_MAX}, default 8000)")
+    ap.add_argument("--no-settings", dest="settings_writable", action="store_false",
+                    help="serve the settings page read-only: nobody on your "
+                         "network can change the sign's configuration")
     args = ap.parse_args()
+
+    # The command line sets the defaults; config.json, written by the settings
+    # page, overrides whatever it names. Flags keep working exactly as before
+    # for anyone who never opens the page.
+    global SETTINGS_WRITABLE, _cfg_flags
+    SETTINGS_WRITABLE = args.settings_writable
+    flags = {"weather": {}}
+    if args.weather_lat is not None:
+        flags["weather"]["lat"] = args.weather_lat
+    if args.weather_lon is not None:
+        flags["weather"]["lon"] = args.weather_lon
+    if args.weather_station:
+        flags["weather"]["station"] = args.weather_station
+    if args.dwell is not None:
+        flags["dwell_ms"] = args.dwell
+    _cfg_flags = flags
+    load_config()
+    apply_settings()
+    s = current_settings()
+    print(f"config  {CONFIG_PATH}"
+          f"{' (none yet)' if not os.path.exists(CONFIG_PATH) else ''}"
+          f"{'' if SETTINGS_WRITABLE else '  READ-ONLY (--no-settings)'}", flush=True)
 
     if args.bulb:
         global _bulb
@@ -736,17 +1244,19 @@ def main():
                              daemon=True).start()
             print(f"bulb    {args.bulb!r} at {args.bulb_ip or 'scan'} follows the sign", flush=True)
 
-    if args.weather and (args.weather_station or
-                         (args.weather_lat is not None and args.weather_lon is not None)):
-        threading.Thread(
-            target=weather_watch,
-            kwargs={"station_url": args.weather_station,
-                    "lat": args.weather_lat, "lon": args.weather_lon},
-            daemon=True).start()
-    elif args.weather:
-        print("weather OFF: no --weather-station and no --weather-lat/--weather-lon",
-              flush=True)
-        print("weather station + NWS forecast follow the sign", flush=True)
+    if args.weather:
+        # The thread runs even with nothing configured, because the settings
+        # page can configure it at any moment and a sign that needs a restart
+        # to notice is a sign nobody trusts. With nothing set it reads nothing
+        # and says nothing: weather.summarize stays silent for a source that
+        # was never asked for, as opposed to one that is down.
+        threading.Thread(target=weather_watch, daemon=True).start()
+        w = s["weather"]
+        if w.get("station") or (w.get("lat") is not None and w.get("lon") is not None):
+            print("weather station + NWS forecast follow the sign", flush=True)
+        else:
+            print("weather OFF: nothing configured. Set it at /settings, or pass "
+                  "--weather-lat/--weather-lon and --weather-station", flush=True)
     else:
         print("weather DISABLED (--no-weather)", flush=True)
 
@@ -761,6 +1271,7 @@ def main():
     srv = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"sign    http://{args.host}:{args.port}/")
     print(f"remote  http://{args.host}:{args.port}/control")
+    print(f"settings http://{args.host}:{args.port}/settings")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
