@@ -3,20 +3,26 @@
 
 WHAT THIS CAN HONESTLY CLAIM, AND WHAT IT CANNOT.
 
-A weather service's "gust" is the highest THREE-SECOND wind in a period. This
-file never says gust, because it cannot measure one. A SparkFun cup anemometer
-read by an ESPHome `pulse_counter` counts switch closures and divides by its
-update interval, so every value it publishes is a MEAN over that interval, not
-a peak inside it. On the operator's own station that interval is ten seconds
-(firmware `wind_rain.yaml`, read 2026-12-30), and the values arrive quantised
-to 0.24 km/h because a ten-second window holds a whole number of closures.
+A weather service's "gust" is the highest THREE-SECOND wind in a period. A cup
+anemometer read by an ESPHome `pulse_counter` counts switch closures and
+divides by its update interval, so every value it publishes is a MEAN over
+that interval, not a peak inside it. Whether this file may say "gust" therefore
+depends entirely on a number in someone's firmware.
 
-So the number here is the highest ten-second average wind, and it reads LOWER
-than the gust a service would print for the same air: a three-second burst
-inside a calm ten seconds is averaged away before this file ever sees it.
-`basis` and `window_s` ride along in every summary so the page can say which
-it is, and the one way to make it a real gust is to shorten the station's
-update interval, which is a firmware change, not a change here.
+SO IT DOES NOT TAKE THAT NUMBER ON TRUST. It times the gaps between the values
+arriving and reports the window it actually observed, because the alternative
+was tried and failed inside one afternoon: this file was written on 2026-12-30
+against a ten-second interval, correctly, with the interval in a comment, and
+the firmware was reflashed to three seconds the same day. A sentence in a
+docstring cannot notice that. A measurement can, and does, within a minute of
+starting.
+
+At or under GUST_S the window is a gust window and the summary says gust. Above
+it the number is an average over that many seconds, which reads LOWER than a
+gust for the same air, because a short burst inside a long calm window is gone
+before this file sees it. `basis` and `window_s` carry whichever it is into
+every summary, so the sign and the page repeat a measurement instead of a
+belief.
 
 THE INSTRUMENT HAD TO CHANGE TO MEASURE THIS. The sign already read the
 station once a minute, which is plenty for "how cold is it" and useless for a
@@ -54,6 +60,17 @@ WINDOW_SLACK_S = BUCKET_S
 TOP_N = 10
 TOP_SPACING_S = 3600
 
+# At or under this many seconds between readings, each reading covers a short
+# enough window to be called a gust. Three seconds is the meteorological gust
+# window; four is the bar, so a station publishing nominal 3 s does not fall
+# below the line on a late packet.
+GUST_S = 4.0
+
+# How many gaps to keep when measuring the publish interval. A minute or so of
+# them at any plausible rate: long enough for the median to ignore a reconnect,
+# short enough to follow a firmware change within a minute of it landing.
+GAPS_KEPT = 40
+
 # A reading above this is not weather. The anemometer is a reed switch, and a
 # bouncing or shorted one counts closures as fast as the input filter allows,
 # which would set an all-time record no wind ever beats and poison the board
@@ -75,6 +92,26 @@ def _event(mph, at, frm):
     return {"mph": round(float(mph), 1), "at": int(at), "from": frm}
 
 
+def _median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    if not n:
+        return None
+    return xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2.0
+
+
+def describe(window_s):
+    """What the sign is allowed to call the number, given the window measured."""
+    if window_s is None:
+        return ("highest wind recorded, over a window not yet measured: "
+                "whether this is a gust or an average is unknown")
+    if window_s <= GUST_S:
+        return ("highest %g-second gust, the window a weather service uses"
+                % round(window_s, 1))
+    return ("highest %g-second average wind, which reads below a 3-second gust"
+            % round(window_s, 1))
+
+
 class WindLog:
     """Peaks over time, small enough to keep on the card and survive a reboot.
 
@@ -92,7 +129,20 @@ class WindLog:
         self.since = None
         self.samples = 0
         self.rejected = 0          # readings refused as not-weather
+        self.gaps = []             # seconds between arrivals, for the window
+        self._last_at = None
         self.dirty = False
+
+    @property
+    def window_s(self):
+        """The station's publish interval, as observed rather than as declared.
+
+        None until there are enough gaps to be sure, because a guess here
+        decides whether the sign is allowed to print the word gust.
+        """
+        if len(self.gaps) < 5:
+            return None
+        return round(_median(self.gaps), 1)
 
     # ---- the stream feeds this ----------------------------------------
 
@@ -110,6 +160,15 @@ class WindLog:
             return False
 
         now = time.time() if when is None else float(when)
+        if self._last_at is not None:
+            gap = now - self._last_at
+            # A reconnect leaves a long gap that is the network, not the
+            # station's interval. The median would survive a few, but there is
+            # no reason to feed it any.
+            if 0 < gap <= 120:
+                self.gaps.append(gap)
+                del self.gaps[:-GAPS_KEPT]
+        self._last_at = now
         if self.since is None:
             self.since = int(now)
         self.samples += 1
@@ -173,9 +232,11 @@ class WindLog:
 
     def summary(self, now=None):
         now = time.time() if now is None else float(now)
+        win = self.window_s
         out = {
-            "basis": "highest 10-second average wind, not a 3-second gust",
-            "window_s": 10,
+            "basis": describe(win),
+            "is_gust": None if win is None else win <= GUST_S,
+            "window_s": win,
             "window_slack_s": WINDOW_SLACK_S,
             "since": self.since,
             "samples": self.samples,
@@ -186,6 +247,10 @@ class WindLog:
             "top": list(self.top),
             "not_measured": [],
         }
+        if win is None:
+            out["not_measured"].append(
+                "the station's publish interval has not been measured yet, so "
+                "whether these are gusts or averages is not yet known")
         if not self.samples:
             out["not_measured"].append(
                 "nothing recorded yet: the station has not been read since this "
@@ -266,4 +331,7 @@ def sign_line(s):
         return None
     when = time.strftime("%H:%M", time.localtime(p["at"]))
     frm = (p.get("from") + " ") if p.get("from") else ""
-    return "peak %s%g mph %s" % (frm, round(p["mph"]), when)
+    # "gust" only once the window has been measured and is short enough to
+    # earn the word. Until then the neutral "peak", which claims nothing.
+    word = "gust" if (s or {}).get("is_gust") else "peak"
+    return "%s %s%g mph %s" % (word, frm, round(p["mph"]), when)

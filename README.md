@@ -45,10 +45,12 @@ sign nobody obeys.
 - **Peak wind, if you have a station.** The sign keeps the hardest it has blown
   in the last day in the corner of the bottom row, with the time it happened,
   and `/wind` has the whole picture: now, today's peak, the all-time record and
-  a board of the ten strongest winds it has seen. It survives a reboot. It says
-  in plain words that it is measuring the highest ten-second average and not a
-  three-second gust, because those are different numbers and a sign that blurs
-  them is a sign you cannot quote.
+  a board of the ten strongest winds it has seen. It survives a reboot. Whether
+  it may call these gusts depends on how often your station publishes, so it
+  times that itself and says which it has: at three seconds a reading is the
+  gust window a weather service uses, and at ten it is an average that reads
+  lower for the same air. Reflash your station and the wording follows within
+  a minute, because a number in a comment cannot notice.
 - **Optional smart bulb.** A Tuya / Smart Life color bulb outside the door can
   hold the color of whatever the sign is showing. Every color change is read back
   from the bulb, and a bulb that cannot be read reports as not OK rather than as

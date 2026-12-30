@@ -167,12 +167,18 @@
 
   function note(w, station) {
     var bits = [];
-    bits.push("<b>What the number is.</b> The highest ten-second average wind, "
-            + "not a three-second gust. The anemometer is a cup wheel counting "
-            + "switch closures, and the station divides each count by its "
-            + "ten-second window, so a short burst inside a calm ten seconds is "
-            + "averaged away before this page can see it. A weather service "
-            + "would print a higher figure for the same air.");
+    // The sentence comes from the server, which built it from the interval it
+    // TIMED, not from a number written down when the firmware was last read.
+    // That number went stale the same afternoon it was written.
+    bits.push("<b>What the number is.</b> " + ((w && w.basis) || "not yet known")
+            + ". The anemometer is a cup wheel counting switch closures and the "
+            + "station divides each count by the window it publishes on, so the "
+            + "figure is a mean over that window. Three seconds is the window a "
+            + "weather service calls a gust; a longer one averages a short burst "
+            + "away and reads lower for the same air."
+            + (w && w.window_s
+                 ? " Measured here at " + w.window_s + " seconds between readings."
+                 : ""));
     if (w && w.since) {
       var days = Math.floor((Date.now() / 1000 - w.since) / 86400);
       bits.push("<b>Since when.</b> Recording started " + when(w.since, true)
