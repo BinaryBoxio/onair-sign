@@ -213,6 +213,8 @@ _ptt_prev = None     # what was showing before the radio took it, to restore on 
 _cycle_epoch = time.monotonic()   # when the current rotation started
 _bulb = {"enabled": False}        # door-bulb health, reported in /state
 _weather = {"enabled": False}     # outside conditions, reported in /state
+_wind = {"enabled": False}        # peak wind over time, reported in /state
+_windlog = None                   # wind.WindLog, owned by wind_watch
 
 # Which screens have actually ASKED for the sign lately, by address.
 #
@@ -929,6 +931,103 @@ def weather_watch(station_every=60.0, forecast_every=900.0):
         time.sleep(5)
 
 
+def wind_watch(save_every=300.0, idle_every=30.0):
+    """Record the peak wind from a stream held open, and keep it on the card.
+
+    This is a SECOND reader of the same station, and it is deliberate. The
+    weather thread asks "what is it doing out there" once a minute, which is
+    the right clock for a temperature and far too slow for a peak: the station
+    publishes wind every ten seconds, so a once-a-minute reader sees one value
+    in six and reports a highest that is quietly below the real one. Splitting
+    them keeps each clock honest, and a stall in one cannot take the other.
+
+    The log is written on its own slow clock, not on every sample, because the
+    sign lives on an SD card. An all-time record writes immediately: losing
+    five minutes of ordinary readings to a power cut costs nothing, and losing
+    the hardest it ever blew costs the one number here that cannot be measured
+    again.
+    """
+    global _wind, _windlog
+    try:
+        import weather as wx
+        import wind as wnd
+    except Exception as exc:
+        _wind = {"enabled": False, "error": f"wind module not importable: {exc}"}
+        print(f"wind    DISABLED: {_wind['error']}", flush=True)
+        return
+
+    log = wnd.WindLog(os.path.join(HERE_DIR, "wind.json"))
+    load_err = log.load()
+    _windlog = log
+    if load_err:
+        print(f"wind    {load_err}", flush=True)
+
+    state = {"from": None, "saved": time.time(), "url": None, "drops": 0,
+             "error": load_err, "last": None, "now": None}
+
+    def publish():
+        global _wind
+        s = log.summary()
+        s.update(enabled=True, configured=bool(state["url"]),
+                 stream_error=state["error"], drops=state["drops"],
+                 last_sample_s=(None if state["last"] is None
+                                else int(time.time() - state["last"])),
+                 # The live reading comes from the stream rather than from the
+                 # weather thread's once-a-minute look, so the wind page is
+                 # never showing a value a minute older than the peak beside
+                 # it, and a stumble in one reader cannot blank the other.
+                 now_mph=state["now"], now_from=state["from"],
+                 now_at=(None if state["last"] is None else int(state["last"])),
+                 line=wnd.sign_line(s))
+        if state["url"] and state["last"] is None:
+            s["not_measured"].append(
+                "connected to the station but no wind value has arrived yet")
+        _wind = s
+
+    def on_sample(sid, value, err):
+        if err:
+            state["error"] = err
+            state["drops"] += 1
+            publish()
+            return
+        if sid == "sensor/Wind direction":
+            state["from"] = wx._compass(value)
+            return
+        if sid != "sensor/Wind speed":
+            return
+        state["error"] = None
+        state["last"] = time.time()
+        mph = wx._kmh_to_mph(value)
+        state["now"] = None if mph is None else round(mph, 1)
+        broke = log.record(mph, state["from"])
+        publish()
+        now = time.time()
+        if broke or now - state["saved"] >= save_every:
+            werr = log.save()
+            state["saved"] = now
+            if werr:
+                state["error"] = werr
+                print(f"wind    {werr}", flush=True)
+                publish()
+
+    publish()
+    while True:
+        url = (current_settings()["weather"] or {}).get("station")
+        state["url"] = url
+        if not url:
+            # Nothing to watch yet. The settings page can set a station at any
+            # moment, so this waits rather than ending the thread.
+            publish()
+            time.sleep(idle_every)
+            continue
+        # should_stop fires when the operator points the sign at a different
+        # station, so the stream is dropped and reopened on the new one
+        # instead of recording the old one forever.
+        wx.watch_station(url, on_sample,
+                         should_stop=lambda: (current_settings()["weather"] or {}).get("station") != url)
+        log.save()
+
+
 def _page_build():
     """A token that changes when the kiosk page on disk changes.
 
@@ -979,6 +1078,7 @@ class Handler(BaseHTTPRequestHandler):
             s["showing"] = _current_index_locked()
             s["bulb"] = dict(_bulb)
             s["weather"] = dict(_weather)
+            s["wind"] = dict(_wind)
             s["page_build"] = _page_build()
             now, tz = _now_local()
             s["tz"] = tz
@@ -1016,6 +1116,16 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/control":
             self._send(200, CONTROL_PAGE.encode("utf-8"), "text/html; charset=utf-8")
+            return
+
+        if path == "/wind":
+            page = os.path.join(HERE, "onair-wind.html")
+            if not os.path.exists(page):
+                self._send(500, b"onair-wind.html not found next to this script",
+                           "text/plain")
+                return
+            with open(page, "rb") as fh:
+                self._send(200, fh.read(), "text/html; charset=utf-8")
             return
 
         if path == "/settings":
@@ -1267,6 +1377,7 @@ def main():
         # and says nothing: weather.summarize stays silent for a source that
         # was never asked for, as opposed to one that is down.
         threading.Thread(target=weather_watch, daemon=True).start()
+        threading.Thread(target=wind_watch, daemon=True).start()
         w = s["weather"]
         if w.get("station") or (w.get("lat") is not None and w.get("lon") is not None):
             print("weather station + NWS forecast follow the sign", flush=True)
@@ -1288,6 +1399,7 @@ def main():
     print(f"sign    http://{args.host}:{args.port}/")
     print(f"remote  http://{args.host}:{args.port}/control")
     print(f"settings http://{args.host}:{args.port}/settings")
+    print(f"wind    http://{args.host}:{args.port}/wind")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

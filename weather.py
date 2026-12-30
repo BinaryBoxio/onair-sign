@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -91,11 +92,28 @@ def _kmh_to_mph(k):
     return None if k is None else k * 0.621371
 
 
-def read_station(url=STATION_URL, timeout=8):
+# The sensors a reading is not complete without. Everything else is a bonus:
+# a probe that is unplugged reads None forever and must never hold up a read.
+_WANTED = ("sensor/Air temperature", "sensor/Air humidity", "sensor/Air pressure",
+           "sensor/Wind speed", "sensor/Wind direction")
+
+
+def read_station(url=STATION_URL, timeout=8, sweep_s=6.0):
     """One pass of the station's live sensors.
 
-    The stream repeats forever, so this stops at the first repeated id: that is
-    the end of the opening sweep and means every sensor has been seen once.
+    STOPPING AT THE FIRST REPEATED ID WAS WRONG, and it failed the way bad
+    instruments fail: rarely, under load, and reporting a confident negative.
+    ESPHome dumps every current state when a client connects, and its event
+    queue DROPS events it cannot send fast enough. With the sign, the peak
+    recorder and a browser all on the little ESP32 at once, a dump can lose
+    the air temperature on the way out. The old reader then met a repeat with
+    no temperature in hand and declared the station offline, on a wall, while
+    the station sat there working. Measured 2026-12-30: two reads in three.
+
+    So this waits for the sensors it actually needs instead, and gives up only
+    on a deadline. The normal case is unchanged in speed: the full dump lands
+    in under half a second, and this returns as soon as it holds everything.
+    A dump missing a value costs sweep_s and catches the next publish of it.
     """
     out = {"ok": False, "error": None, "temp_f": None, "wind_mph": None,
            "gust_mph": None, "wind_from": None, "humidity": None,
@@ -104,23 +122,27 @@ def read_station(url=STATION_URL, timeout=8):
         out["error"] = "no station configured (--weather-station)"
         return out
     seen = {}
+    deadline = time.monotonic() + sweep_s
     try:
         req = urllib.request.Request(url, headers={"Accept": "text/event-stream"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             for raw in resp:
                 line = raw.decode("utf-8", "replace").strip()
-                if not line.startswith("data: "):
-                    continue
-                try:
-                    d = json.loads(line[6:])
-                except ValueError:
-                    continue
-                sid = d.get("id", "")
-                if not sid.startswith("sensor/"):
-                    continue
-                if sid in seen:
+                if line.startswith("data: "):
+                    try:
+                        d = json.loads(line[6:])
+                    except ValueError:
+                        d = None
+                    if d is not None:
+                        sid = d.get("id", "")
+                        if sid.startswith("sensor/"):
+                            # The LAST value wins: a sensor that publishes
+                            # twice inside the window is twice as current.
+                            seen[sid] = d.get("value")
+                if all(k in seen for k in _WANTED):
                     break
-                seen[sid] = d.get("value")
+                if time.monotonic() >= deadline:
+                    break
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         out["error"] = f"station unreachable: {exc}"
         return out
@@ -270,3 +292,52 @@ def summarize(station, forecast):
         bits.append("forecast offline")
 
     return " \u00b7 ".join(bits) if bits else None
+
+
+def watch_station(url, on_sample, should_stop=None, timeout=60,
+                  backoff=(2, 5, 15, 30, 60)):
+    """Hold the station's stream open and hand over every value it publishes.
+
+    WHY THIS EXISTS BESIDE read_station. read_station opens a connection, takes
+    one sweep of current values and closes, which is the right shape for "what
+    is it doing out there" on a one-minute clock. It is the wrong shape for a
+    peak: the station publishes wind every ten seconds, so a reader that looks
+    once a minute sees one value in six, and the highest of a thin sample is
+    quietly below the real highest. The error does not announce itself, which
+    is why the peak is fed from here instead.
+
+    Never raises and never returns on its own. A dropped connection is normal
+    on a battery-backed ESP32 that reboots to flash firmware, so this
+    reconnects with a widening gap and reports the break through on_sample's
+    owner rather than ending the thread. Runs until should_stop() is true.
+    """
+    tries = 0
+    while not (should_stop and should_stop()):
+        try:
+            req = urllib.request.Request(url, headers={"Accept": "text/event-stream"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                tries = 0
+                for raw in resp:
+                    if should_stop and should_stop():
+                        return
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data: "):
+                        continue
+                    try:
+                        d = json.loads(line[6:])
+                    except ValueError:
+                        continue
+                    sid = d.get("id", "")
+                    if sid.startswith("sensor/"):
+                        on_sample(sid, d.get("value"), None)
+        except Exception as exc:
+            # The caller is told, because a watcher that reconnects in silence
+            # looks exactly like a calm day.
+            try:
+                on_sample(None, None, f"station stream dropped: {exc}")
+            except Exception:
+                pass
+        if should_stop and should_stop():
+            return
+        time.sleep(backoff[min(tries, len(backoff) - 1)])
+        tries += 1

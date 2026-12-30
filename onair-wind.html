@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wind">
+<title>Wind</title>
+<style>
+  :root {
+    --ground:   #07080A;
+    --panel:    #12161C;
+    --edge:     rgba(255,255,255,0.10);
+    --ink:      #FFFFFF;
+    --ink-sub:  #8A94A3;
+    --ink-dim:  #6B7482;
+    --ink-faint:#4A515C;
+    --live:     #A6E22E;
+    --warn:     #D4651F;
+    --bad:      #E0414C;
+    --mono:     'DejaVu Sans Mono', 'Liberation Mono', Consolas, monospace;
+    --display:  'DejaVu Sans Condensed', 'Liberation Sans Narrow', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--ground); color: var(--ink);
+    font-family: var(--display);
+    padding: 20px 16px 64px;
+    max-width: 820px; margin: 0 auto;
+  }
+  h1 { font-size: 26px; letter-spacing: -0.01em; text-transform: uppercase; }
+  h1 + p { color: var(--ink-dim); font-family: var(--mono); font-size: 13px; margin-top: 6px; }
+  h2 {
+    font-size: 15px; text-transform: uppercase; letter-spacing: 0.1em;
+    color: var(--ink-sub); margin: 0 0 10px;
+  }
+  section {
+    background: var(--panel); border: 1px solid var(--edge);
+    border-radius: 10px; padding: 16px; margin-top: 18px;
+  }
+  a { color: var(--ink-sub); }
+
+  /* The three readings that answer "how hard has it blown", each big enough
+     to read at arm's length, each carrying its own time. A number with no
+     time on this page would be the whole failure: the question is not how
+     windy it is, it is when it was that windy. */
+  .figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 560px) { .figs { grid-template-columns: 1fr; } }
+  .fig { border: 1px solid var(--edge); border-radius: 8px; padding: 12px 14px; }
+  .fig .k {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-faint);
+  }
+  .fig .v { font-size: 38px; line-height: 1.05; letter-spacing: -0.02em; margin-top: 4px; }
+  .fig .v small { font-size: 15px; color: var(--ink-dim); letter-spacing: 0; }
+  .fig .w { font-family: var(--mono); font-size: 12px; color: var(--ink-dim); margin-top: 4px; }
+  /* A figure with nothing behind it says so in words and goes grey, rather
+     than printing a nought that reads like a calm day. */
+  .fig.none .v { color: var(--ink-faint); font-size: 20px; letter-spacing: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 13px; }
+  th {
+    text-align: left; font-weight: normal; font-size: 11px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--ink-faint);
+    padding: 0 8px 8px 0; border-bottom: 1px solid var(--edge);
+  }
+  td { padding: 9px 8px 9px 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: var(--ink-sub); }
+  td.n { color: var(--ink); width: 1%; white-space: nowrap; }
+  td.r { color: var(--ink-faint); width: 1%; text-align: right; padding-right: 14px; }
+  tr.top td.n { color: var(--live); }
+  .empty { font-family: var(--mono); font-size: 13px; color: var(--ink-faint); }
+
+  /* What this page could not measure, in the same type as everything else so
+     it cannot be mistaken for decoration. */
+  .note {
+    font-family: var(--mono); font-size: 12px; line-height: 1.6;
+    color: var(--ink-dim);
+  }
+  .note b { color: var(--ink-sub); font-weight: normal; }
+  .warn { color: var(--warn); }
+  .bad  { color: var(--bad); }
+</style>
+</head>
+<body>
+
+<h1>Wind</h1>
+<p>The hardest it has blown, from the station on the wall. <a href="/settings">settings</a> &middot; <a href="/">the sign</a></p>
+
+<section>
+  <h2>Now and lately</h2>
+  <div class="figs">
+    <div class="fig" id="f-now"><div class="k">right now</div><div class="v">&middot;&middot;&middot;</div><div class="w"></div></div>
+    <div class="fig" id="f-24h"><div class="k">peak, last 24 hours</div><div class="v">&middot;&middot;&middot;</div><div class="w"></div></div>
+    <div class="fig" id="f-rec"><div class="k">record, all time</div><div class="v">&middot;&middot;&middot;</div><div class="w"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>The board</h2>
+  <div id="board"><p class="empty">reading&hellip;</p></div>
+</section>
+
+<section>
+  <h2>What this is</h2>
+  <p class="note" id="note"></p>
+</section>
+
+<script>
+(function () {
+  "use strict";
+
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+  function when(ts, withDate) {
+    if (!ts) return "";
+    var d = new Date(ts * 1000);
+    var t = pad(d.getHours()) + ":" + pad(d.getMinutes());
+    if (!withDate) return t;
+    return MONTHS[d.getMonth()] + " " + d.getDate() + "  " + t;
+  }
+
+  function sameDay(ts) {
+    var d = new Date(ts * 1000), n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth()
+        && d.getDate() === n.getDate();
+  }
+
+  // A figure is either a measurement with its time on it, or the reason there
+  // is none. There is no third case, and in particular there is no zero.
+  function fig(id, event, why, extra) {
+    var el = document.getElementById(id);
+    var v = el.querySelector(".v"), w = el.querySelector(".w");
+    if (!event) {
+      el.className = "fig none";
+      v.textContent = why || "no reading";
+      w.textContent = "";
+      return;
+    }
+    el.className = "fig";
+    v.innerHTML = Math.round(event.mph) + " <small>mph</small>";
+    w.textContent = (event.from ? "from " + event.from + "  " : "")
+                  + (extra || (sameDay(event.at) ? when(event.at) : when(event.at, true)));
+  }
+
+  function board(top) {
+    var host = document.getElementById("board");
+    if (!top || !top.length) {
+      host.innerHTML = '<p class="empty">nothing on the board yet. It fills as the '
+                     + 'wind blows, one entry an hour at most, so a single gale '
+                     + 'cannot take every place on it.</p>';
+      return;
+    }
+    var rows = top.map(function (e, i) {
+      return '<tr' + (i === 0 ? ' class="top"' : '') + '>'
+           + '<td class="r">' + (i + 1) + '</td>'
+           + '<td class="n">' + Math.round(e.mph) + ' mph</td>'
+           + '<td>' + (e.from ? 'from ' + e.from : '') + '</td>'
+           + '<td>' + when(e.at, true) + '</td></tr>';
+    }).join("");
+    host.innerHTML = '<table><thead><tr><th class="r"></th><th>wind</th>'
+                   + '<th>direction</th><th>when</th></tr></thead><tbody>'
+                   + rows + '</tbody></table>';
+  }
+
+  function note(w, station) {
+    var bits = [];
+    bits.push("<b>What the number is.</b> The highest ten-second average wind, "
+            + "not a three-second gust. The anemometer is a cup wheel counting "
+            + "switch closures, and the station divides each count by its "
+            + "ten-second window, so a short burst inside a calm ten seconds is "
+            + "averaged away before this page can see it. A weather service "
+            + "would print a higher figure for the same air.");
+    if (w && w.since) {
+      var days = Math.floor((Date.now() / 1000 - w.since) / 86400);
+      bits.push("<b>Since when.</b> Recording started " + when(w.since, true)
+              + (days >= 1 ? " (" + days + " day" + (days === 1 ? "" : "s") + " ago)" : "")
+              + ", from " + (w.samples || 0).toLocaleString() + " readings. "
+              + "Anything before that is not missing, it was never measured.");
+    }
+    if (w && w.rejected) {
+      bits.push('<span class="warn"><b>Refused readings.</b> ' + w.rejected
+              + " reading(s) were thrown out as impossible. A sticking reed "
+              + "switch reads as a hurricane, and one of those would sit at the "
+              + "top of this board forever.</span>");
+    }
+    if (w && w.last_sample_s !== null && w.last_sample_s !== undefined
+        && w.last_sample_s > 120) {
+      bits.push('<span class="bad"><b>The station has gone quiet.</b> Nothing '
+              + "has arrived for " + Math.round(w.last_sample_s / 60)
+              + " minutes, so the figures above have stopped moving.</span>");
+    }
+    if (w && w.stream_error) {
+      bits.push('<span class="bad"><b>Stream.</b> ' + String(w.stream_error)
+              + (w.drops ? " (" + w.drops + " drop(s))" : "") + "</span>");
+    }
+    if (w && w.not_measured && w.not_measured.length) {
+      bits.push("<b>Not measured.</b> " + w.not_measured.join(" "));
+    }
+    if (!station || !station.ok) {
+      bits.push('<span class="warn"><b>Station.</b> '
+              + ((station && station.error) || "not configured")
+              + "</span>");
+    }
+    document.getElementById("note").innerHTML = bits.join("<br><br>");
+  }
+
+  function paint(d) {
+    var w = (d && d.wind) || {};
+    var st = (d && d.weather && d.weather.station) || null;
+
+    // The live figure comes from the same stream as the peaks, so the three
+    // boxes are all as of the same moment. A reading that has stopped arriving
+    // says how long ago it stopped rather than sitting there looking current.
+    var nowEvent = null, nowWhy = "no reading", nowWhen = "live";
+    if (w.now_mph !== null && w.now_mph !== undefined) {
+      nowEvent = { mph: w.now_mph, from: w.now_from, at: w.now_at };
+      if (w.last_sample_s > 120) {
+        nowWhen = "last seen " + Math.round(w.last_sample_s / 60) + " min ago";
+      }
+    } else if (w.stream_error) {
+      nowWhy = "station down";
+    } else if (!w.configured) {
+      nowWhy = "no station set";
+    } else if (w.enabled) {
+      nowWhy = "waiting for a reading";
+    }
+    fig("f-now", nowEvent, nowWhy, nowWhen);
+
+    fig("f-24h", w.peak_24h, w.samples ? "nothing in 24 h" : "not recording yet");
+    fig("f-rec", w.record, "no record yet");
+
+    board(w.top);
+    note(w, st);
+  }
+
+  function tick() {
+    fetch("/state", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(paint)
+      .catch(function (e) {
+        // A page that cannot reach the sign says so. Leaving the last figures
+        // up with no warning is how a dead sign looks healthy.
+        document.getElementById("note").innerHTML =
+          '<span class="bad"><b>Cannot reach the sign.</b> ' + e + "</span>";
+      });
+  }
+
+  tick();
+  setInterval(tick, 10000);
+})();
+</script>
+</body>
+</html>

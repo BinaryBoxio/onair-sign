@@ -20,3 +20,8 @@ __pycache__/
 config.json
 config.json.tmp
 packs/*.json.tmp
+
+# Runtime: the peak-wind log the sign keeps on its own card.
+wind.json
+wind.json.tmp
+wind.json.unreadable

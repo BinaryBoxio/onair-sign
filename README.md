@@ -42,6 +42,13 @@ sign nobody obeys.
 - **An optional weather line** along the foot of the sign: what it is doing
   outside, from your own weather station if you have one, and what is coming,
   from the US National Weather Service. Both off until you turn them on.
+- **Peak wind, if you have a station.** The sign keeps the hardest it has blown
+  in the last day in the corner of the bottom row, with the time it happened,
+  and `/wind` has the whole picture: now, today's peak, the all-time record and
+  a board of the ten strongest winds it has seen. It survives a reboot. It says
+  in plain words that it is measuring the highest ten-second average and not a
+  three-second gust, because those are different numbers and a sign that blurs
+  them is a sign you cannot quote.
 - **Optional smart bulb.** A Tuya / Smart Life color bulb outside the door can
   hold the color of whatever the sign is showing. Every color change is read back
   from the bulb, and a bulb that cannot be read reports as not OK rather than as

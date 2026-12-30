@@ -139,6 +139,18 @@
     color: var(--ink-faint);
   }
   #link { display: flex; align-items: center; gap: 1vw; }
+  /* The hardest it blew in the last day, in the space the bottom row was
+     already wasting between the mode and the clock. A row of its own would
+     have been a fourth line of grey mono under a rule put there to stop
+     exactly that. It says nothing at all until there is a reading, so a sign
+     whose station is down looks calm rather than broken. */
+  #peak { white-space: nowrap; padding: 0 2vw; }
+  #peak:empty { display: none; }
+  /* None of the three may shrink. Shrinking is how a flex row hides the fact
+     that it does not fit: the peak would clip to "peak WNW 148 mph 23" and
+     still look deliberate. With shrinking off the row overflows honestly,
+     which is a thing the page can measure and act on. */
+  #chrome > * { flex-shrink: 0; }
   #dot {
     width: 2vh; height: 2vh;
     min-width: 10px; min-height: 10px;
@@ -211,6 +223,7 @@
   <div id="wx"></div>
   <div id="chrome">
     <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
+    <div id="peak"></div>
     <div id="clock">--:--</div>
   </div>
 </footer>
@@ -253,6 +266,8 @@
   var elLink  = document.getElementById("linktext");
   var elClock = document.getElementById("clock");
   var elWx    = document.getElementById("wx");
+  var elPeak  = document.getElementById("peak");
+  var elChrome = document.getElementById("chrome");
 
   var elWrap = document.getElementById("titlewrap");
 
@@ -329,6 +344,31 @@
     }
   }
 
+  var peakLine = "";
+
+  function paintWind(w) {
+    // The server does the wording, including staying silent: a page that
+    // invents "peak 0 mph" from a missing reading would put a calm day on the
+    // wall during a gale with a dead anemometer.
+    if (!elPeak) return;
+    peakLine = (w && w.line) || "";
+    fitPeak();
+  }
+
+  function fitPeak() {
+    // The mode and the clock own this line; the peak is a guest in the space
+    // they were leaving empty. On a 4:3 panel the longest mode label and a
+    // three-figure peak do not fit together, so the guest leaves rather than
+    // pushing the clock off the end of the sign. Measured, not guessed from a
+    // width: the label's length depends on how many seasons are running.
+    if (!elPeak || !elChrome) return;
+    elPeak.textContent = peakLine;
+    if (!peakLine) return;
+    if (elChrome.scrollWidth > elChrome.clientWidth + 1) elPeak.textContent = "";
+  }
+
+  window.addEventListener("resize", fitPeak);
+
   function paintWeather(w) {
     if (!elWx) return;
     if (!w || !w.line) { elWx.textContent = ""; elWx.className = ""; return; }
@@ -384,6 +424,7 @@
                            ? "status of the day" + (d.season ? " · " + d.season : "")
                            : "cycling");
           paintWeather(d.weather);
+          paintWind(d.wind);
           checkBuild(d.page_build);
           // The server owns the dwell so every screen turns together and the
           // settings page can change it without anyone touching a URL. An
