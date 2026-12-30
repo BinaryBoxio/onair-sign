@@ -48,7 +48,7 @@
                                     otherwise #titlewrap tracks the font size
                                     and the autofit feeds back on itself */
     min-height: 0;
-    padding: 4vh 5vw 2.6vh;      /* the margin the text autofits inside */
+    padding: 4vh 5vw 3vh;      /* the margin the text autofits inside */
   }
   #card {
     display: grid;
@@ -87,18 +87,23 @@
   }
   #sub {
     font-family: var(--mono);
-    font-size: 2.5vh;
+    font-size: 3.1vh;
     letter-spacing: 0.06em;
     color: var(--ink-sub);
-    min-height: 3vh;
+    min-height: 3.6vh;
   }
-  /* The readout, not the message. A hairline rule and a step down in
-     brightness separate the two: with the weather at the sub-line's size,
-     four lines of identical grey mono ran together into one block of fine
-     print and you could not tell the status from the forecast at a glance. */
+  /* The readout, not the message. A hairline rule and a step down in both
+     SIZE and BRIGHTNESS separate the two: four lines of identical grey mono
+     ran together into one block of fine print and you could not tell the
+     status from the forecast at a glance. The whole band was then sized up
+     to be read from across the room, which is only safe because the ladder
+     holds -- status 3.1vh, then the rule, then weather 3vh dimmer and mode
+     and clock 3vh dimmer still -- and because the spacing grew with it. The
+     bottom two rows match in size and are told apart by brightness and by
+     the gap between them, which is why that gap is wider than the rule's. */
   footer {
     position: relative;
-    padding: 0 5vw 3.2vh;
+    padding: 0 5vw 3.5vh;
     font-family: var(--mono);
     letter-spacing: 0.05em;
   }
@@ -107,7 +112,7 @@
     display: block;
     height: 1px;
     background: rgba(255,255,255,0.07);
-    margin-bottom: 1.6vh;
+    margin-bottom: 1.9vh;
   }
   /* The weather reads at the sub-line's size so it is legible from across the
      room, on a line of its own and aligned to the same left margin as the
@@ -115,26 +120,28 @@
      a long forecast wrapped into it. It takes no height at all when there is
      nothing honest to say. */
   #wx {
-    font-size: 2.5vh;
+    font-size: 3vh;
     color: var(--ink-dim);
     letter-spacing: 0.04em;
-    margin-bottom: 1.3vh;
+    margin-bottom: 2.6vh;
   }
   #wx:empty { display: none; }
   #wx.stale { color: #8A7030; }
   #wx.alert { color: #D4651F; }
-  /* Mode and time: reference only, dimmer and smaller than anything above. */
+  /* Mode and time: reference only. It reads at the weather's size, because a
+     clock you have to walk up to is not a clock, so what holds it back from
+     the message is brightness and the gap above it, not size. */
   #chrome {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 1.8vh;
+    font-size: 3vh;
     color: var(--ink-faint);
   }
   #link { display: flex; align-items: center; gap: 1vw; }
   #dot {
-    width: 1.4vh; height: 1.4vh;
-    min-width: 8px; min-height: 8px;
+    width: 2vh; height: 2vh;
+    min-width: 10px; min-height: 10px;
     border-radius: 50%;
     background: #2E7D32;
     box-shadow: 0 0 1.6vh rgba(46,125,50,0.9);
