@@ -17,7 +17,7 @@
     --ink:       #FFFFFF;
     --ink-sub:   #8A94A3;    /* the status's own second line */
     --ink-dim:   #6B7482;    /* the readout: weather */
-    --ink-faint: #4A515C;    /* chrome: mode and time */
+    --ink-faint: #4A515C;    /* the reference row: mode and time */
     --st:      255 43 54;
 
     --display: 'DejaVu Sans Condensed', 'Liberation Sans Narrow', 'Arial Narrow', 'Helvetica Neue', sans-serif;
@@ -97,10 +97,8 @@
      ran together into one block of fine print and you could not tell the
      status from the forecast at a glance. The whole band was then sized up
      to be read from across the room, which is only safe because the ladder
-     holds -- status 3.1vh, then the rule, then weather 3vh dimmer and mode
-     and clock 3vh dimmer still -- and because the spacing grew with it. The
-     bottom two rows match in size and are told apart by brightness and by
-     the gap between them, which is why that gap is wider than the rule's. */
+     holds -- status 3.1vh, then the rule, then the band 3vh dimmer -- and
+     because the spacing grew with it. */
   footer {
     position: relative;
     padding: 0 5vw 3.5vh;
@@ -114,43 +112,51 @@
     background: rgba(255,255,255,0.07);
     margin-bottom: 1.9vh;
   }
-  /* The weather reads at the sub-line's size so it is legible from across the
-     room, on a line of its own and aligned to the same left margin as the
-     status: right-aligned it floated loose, and sharing a line with the clock
-     a long forecast wrapped into it. It takes no height at all when there is
-     nothing honest to say. */
-  #wx {
+  /* TWO COLUMNS, not a row of three. The peak wind first went between the
+     mode and the clock, and `space-between` put it at neither margin: three
+     items at three unrelated x positions, none of them lining up with the
+     weather above. The band is a grid instead, so everything sits on one of
+     two edges. Left is prose, right is figures. Top row is live measurement
+     and reads brighter; bottom row is reference and reads fainter. The
+     columns are what stops it running together, so nothing here may be
+     given a third position. */
+  #band {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 3vw;
+    align-items: baseline;
     font-size: 3vh;
+    color: var(--ink-faint);
+  }
+  /* Placed by name, never auto-flowed: an empty weather line must leave its
+     cell empty rather than let the peak slide left into it. */
+  #wx    { grid-area: 1 / 1; }
+  #peak  { grid-area: 1 / 2; }
+  #link  { grid-area: 2 / 1; }
+  #clock { grid-area: 2 / 2; }
+  /* The right column is as wide as the peak, which is far wider than the
+     clock, and a grid item fills its cell from the start edge by default. So
+     the clock sat stranded in the middle of the row -- a third x position,
+     which is the thing this layout exists to get rid of. Both figures are
+     pushed to the column's end, which is the sign's right margin. */
+  #peak, #clock { justify-self: end; }
+  /* The live row. The weather takes no height at all when there is nothing
+     honest to say, and the gap below travels with whichever of the two is
+     showing, so a sign with no station closes up cleanly instead of leaving
+     a hole where the readings would have been. */
+  #wx, #peak {
     color: var(--ink-dim);
     letter-spacing: 0.04em;
     margin-bottom: 2.6vh;
   }
-  #wx:empty { display: none; }
+  #wx:empty, #peak:empty { display: none; }
   #wx.stale { color: #8A7030; }
   #wx.alert { color: #D4651F; }
-  /* Mode and time: reference only. It reads at the weather's size, because a
-     clock you have to walk up to is not a clock, so what holds it back from
-     the message is brightness and the gap above it, not size. */
-  #chrome {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 3vh;
-    color: var(--ink-faint);
-  }
+  #peak { white-space: nowrap; }
+  /* Mode and time: reference only. They read at the weather's size, because a
+     clock you have to walk up to is not a clock, so what holds them back from
+     the message is brightness and the gap above, not size. */
   #link { display: flex; align-items: center; gap: 1vw; }
-  /* The hardest it blew in the last day, in the space the bottom row was
-     already wasting between the mode and the clock. A row of its own would
-     have been a fourth line of grey mono under a rule put there to stop
-     exactly that. It says nothing at all until there is a reading, so a sign
-     whose station is down looks calm rather than broken. */
-  #peak { white-space: nowrap; padding: 0 2vw; }
-  #peak:empty { display: none; }
-  /* None of the three may shrink. Shrinking is how a flex row hides the fact
-     that it does not fit: the peak would clip to "peak WNW 148 mph 23" and
-     still look deliberate. With shrinking off the row overflows honestly,
-     which is a thing the page can measure and act on. */
-  #chrome > * { flex-shrink: 0; }
   #dot {
     width: 2vh; height: 2vh;
     min-width: 10px; min-height: 10px;
@@ -166,7 +172,7 @@
   body.offline { --st: 40 46 54; }
   body.offline #title { color: #2A303A; text-shadow: none; }
   body.offline #sub   { color: #232932; }
-  body.offline #chrome { color: #232932; }
+  body.offline #band, body.offline #wx, body.offline #peak { color: #232932; }
   body.offline #wash  { background: none; }
 
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -220,10 +226,10 @@
   </div>
 </main>
 <footer>
-  <div id="wx"></div>
-  <div id="chrome">
-    <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
+  <div id="band">
+    <div id="wx"></div>
     <div id="peak"></div>
+    <div id="link"><span id="dot"></span><span id="linktext">cycling</span></div>
     <div id="clock">--:--</div>
   </div>
 </footer>
@@ -267,7 +273,6 @@
   var elClock = document.getElementById("clock");
   var elWx    = document.getElementById("wx");
   var elPeak  = document.getElementById("peak");
-  var elChrome = document.getElementById("chrome");
 
   var elWrap = document.getElementById("titlewrap");
 
@@ -344,7 +349,7 @@
     }
   }
 
-  var peakLine = "";
+  var peakLine = "", fitKey = "";
 
   function paintWind(w) {
     // The server does the wording, including staying silent: a page that
@@ -356,15 +361,34 @@
   }
 
   function fitPeak() {
-    // The mode and the clock own this line; the peak is a guest in the space
-    // they were leaving empty. On a 4:3 panel the longest mode label and a
-    // three-figure peak do not fit together, so the guest leaves rather than
-    // pushing the clock off the end of the sign. Measured, not guessed from a
-    // width: the label's length depends on how many seasons are running.
-    if (!elPeak || !elChrome) return;
+    // The weather owns the top row; the peak is a guest in the space on the
+    // right it was leaving empty. The forecast is the thing you act on, so
+    // when they cannot both fit, the guest leaves rather than squeezing a
+    // WINTER WEATHER ADVISORY onto two lines and growing the footer into the
+    // message.
+    //
+    // Measured, never guessed from a width: how much room the weather needs
+    // depends on the forecast's wording and on whether an alert is running,
+    // and how much it is being given depends on the length of the peak beside
+    // it. So the peak goes in, and then the weather is asked on one line what
+    // it would have taken; if that is more than the column it ended up with,
+    // the peak comes straight back out. Two layout reads, only when something
+    // actually changed, because this runs on a Pi.
+    if (!elPeak || !elWx) return;
+    var key = peakLine + "\u0000" + elWx.textContent + "\u0000" +
+              window.innerWidth + "x" + window.innerHeight;
+    if (key === fitKey) return;
+    fitKey = key;
+
     elPeak.textContent = peakLine;
     if (!peakLine) return;
-    if (elChrome.scrollWidth > elChrome.clientWidth + 1) elPeak.textContent = "";
+
+    var prev = elWx.style.whiteSpace;
+    elWx.style.whiteSpace = "nowrap";
+    var needs = elWx.scrollWidth;
+    elWx.style.whiteSpace = prev;
+
+    if (needs > elWx.clientWidth + 1) elPeak.textContent = "";
   }
 
   window.addEventListener("resize", fitPeak);
@@ -451,6 +475,7 @@
         .catch(function () {
           online(false, "server unreachable");
           paintWeather(null);
+          paintWind(null);     // a peak with no server behind it is last hour's news
         });
     }
     sync();
