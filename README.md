@@ -131,6 +131,21 @@ the design.
   working, and it is the only honest way: a kiosk browser stuck on its own error
   page still looks like a running kiosk browser to everything else.
 
+## Checking the layout
+
+The bottom band of the sign carries four things: the forecast, the peak wind,
+the mode and the clock. They sit on two columns, and the whole point is that
+they stay there. `tools/test_band.py` renders the real page headless at both a
+4:3 panel and a 16:9 TV, reads the live boxes, and asserts there are only ever
+two x positions:
+
+    python tools/test_band.py
+
+It needs Chrome or Chromium, and refuses rather than passing if it cannot find
+one. It carries three controls that re-break the layout in the ways it has
+actually broken before; `--break=clock`, `--break=flex` and `--break=wrap` each
+run a deliberately broken page the gate has to reject.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
