@@ -146,6 +146,20 @@ one. It carries three controls that re-break the layout in the ways it has
 actually broken before; `--break=clock`, `--break=flex` and `--break=wrap` each
 run a deliberately broken page the gate has to reject.
 
+## Checking the messages
+
+The sign shows one message a day and promises two things: it never repeats two
+days running, and a holiday's window is long enough to show most of what you
+wrote for it. `tools/test_seasons.py` measures both by walking five years of
+real dates and counting what each season actually showed:
+
+    python tools/test_seasons.py
+
+No browser and no network. It carries five controls, each a mistake this
+library really made: `--control one-message`, `empty-season`, `unknown-season`,
+`short-window` and `overlap`. Each runs a deliberately broken library the gate
+has to reject.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

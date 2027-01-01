@@ -54,7 +54,8 @@ naming its window:
 
 ```
 holidays/christmas.json      every message has  "season": "christmas"
-holidays/new-year.json       every message has  "season": "newyear"
+holidays/new-year.json       "season": "yearend" before midnight,
+                             "season": "newyear" after it
 ```
 
 A message with a `season` only appears while that window is open, and while ANY
@@ -67,13 +68,31 @@ SEASONS = {
     "thanksgiving": ((11, 1), (11, 30)),
     "christmas":    ((12, 1), (12, 25)),
     "nightmare":    ((10, 18), (12, 25)),
-    "newyear":      ((12, 26), (1, 2)),
+    "yearend":      ((12, 26), (12, 31)),
+    "newyear":      ((1, 1), (1, 20)),
 }
 ```
 
-`(month, day)` to `(month, day)`, inclusive, and a window may wrap the new year,
-as New Year does. Add your own, a birthday week or the first day of school, by
-adding a window here and a file in `holidays/` whose messages name it.
+`(month, day)` to `(month, day)`, inclusive, and a window may wrap the new year.
+Add your own, a birthday week or the first day of school, by adding a window
+here and a file in `holidays/` whose messages name it.
+
+Two things to get right when you do, both of which this project got wrong
+first and now has a gate for:
+
+- **Make the window longer than the pack.** The sign shows exactly one message
+  a day, so the window is a hard cap on how many of a holiday's messages can
+  ever appear. Thirty messages in an eight-day window shows eight of them and
+  buries the rest, and the only symptom is jokes you wrote that never turn up.
+- **Do not overlap two windows unless you mean to.** A day's pool is every
+  live season put together, so a short window laid over a long one does not
+  get those days to itself: five messages merged into a pool of thirty show up
+  about one day in six. `nightmare` overlaps on purpose, because it is meant
+  to be a rare surprise through Halloween and Christmas. New Year's Eve cannot
+  afford that, so `yearend` stops the day `newyear` starts.
+
+`python tools/test_seasons.py` measures both by walking five years of real
+dates and counting what each season actually showed.
 
 **You never have to clear a holiday out.** Christmas messages stop on the 26th by
 themselves and come back on December 1st next year. Deleting the file is how you

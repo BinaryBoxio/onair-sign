@@ -113,8 +113,27 @@ SEASONS = {
     "thanksgiving": ((11, 1), (11, 30)),
     "christmas":    ((12, 1), (12, 25)),
     "nightmare":    ((10, 18), (12, 25)),
-    "newyear":      ((12, 26), (1, 2)),
+    # Two windows split at midnight, because new year is two different jokes.
+    # A countdown ("TEN, NINE, EIGHT") is only funny before it; resolutions and
+    # writing last year's date on everything are only funny after it.
+    #
+    # They MUST NOT overlap. A day's pool is the union of every live season, so
+    # an eve window laid over a longer one does not get the night to itself: it
+    # contributes 5 messages to a pool of 30 and the countdown shows up on New
+    # Year's Eve about one year in six. Overlap is right for "nightmare", which
+    # is meant to be rare inside the Halloween and Christmas runs, and wrong
+    # for anything that has to land on a particular day.
+    "yearend":      ((12, 26), (12, 31)),
+    "newyear":      ((1, 1), (1, 20)),
 }
+
+# A WINDOW MUST BE LONGER THAN ITS PACK, or most of what you wrote is never
+# seen. The rotation shows exactly one message a day, so a 30-message holiday
+# in an 8-day window shows 8 of them and retires the other 22 unread. That is
+# what this library looked like on 2027-01-01, and the only visible symptom was
+# jokes that never appeared. tools/test_seasons.py measures it by walking real
+# years and counting what each season actually shows, so adding messages to a
+# short window fails the gate instead of quietly burying them.
 
 PACIFIC = "America/Los_Angeles"
 
